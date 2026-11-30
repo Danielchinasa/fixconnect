@@ -2,14 +2,16 @@ import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
+import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/errors/result.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
-import 'package:fix_connect_mobile/features/home/data/datasources/home_mock_datasource.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
+import 'package:fix_connect_mobile/features/home/domain/repositories/artisans_repository.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan_list_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-enum _Sort { relevance, ratingDesc, priceAsc }
+enum _Sort { relevance, ratingDesc }
 
 class SearchResultsPage extends StatefulWidget {
   final String? initialQuery;
@@ -27,13 +29,37 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   double _minRating = 0;
   _Sort _sort = _Sort.relevance;
 
-  final List<ArtisanModel> _all = HomeMockDatasource.getTopArtisans();
+  List<ArtisanModel> _all = const [];
+  bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
     _query = widget.initialQuery ?? '';
     _ctrl = TextEditingController(text: _query);
+    _loadArtisans();
+  }
+
+  Future<void> _loadArtisans() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    final result = await sl<ArtisansRepository>().getAll();
+    if (!mounted) return;
+    switch (result) {
+      case Ok<List<ArtisanModel>>(:final value):
+        setState(() {
+          _all = value;
+          _isLoading = false;
+        });
+      case Err<List<ArtisanModel>>(:final failure):
+        setState(() {
+          _error = failure.message;
+          _isLoading = false;
+        });
+    }
   }
 
   @override
@@ -47,7 +73,8 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
       final q = _query.toLowerCase();
       final matchQ = q.isEmpty ||
           a.name.toLowerCase().contains(q) ||
-          a.specialty.toLowerCase().contains(q);
+          a.specialty.toLowerCase().contains(q) ||
+          a.categories.any((c) => c.name.toLowerCase().contains(q));
       return matchQ && (!_verifiedOnly || a.isVerified) && a.rating >= _minRating;
     }).toList();
 
@@ -56,8 +83,6 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
         break;
       case _Sort.ratingDesc:
         list.sort((a, b) => b.rating.compareTo(a.rating));
-      case _Sort.priceAsc:
-        list.sort((a, b) => a.startingPrice.compareTo(b.startingPrice));
     }
     return list;
   }
@@ -161,15 +186,6 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
               ),
               AppGaps.w8,
               _Chip(
-                label: 'Price ↑',
-                selected: _sort == _Sort.priceAsc,
-                primary: primary,
-                textColor: textColor,
-                surfaceColor: surfaceColor,
-                onTap: () => setState(() => _sort = _Sort.priceAsc),
-              ),
-              AppGaps.w8,
-              _Chip(
                 label: 'Verified',
                 icon: Icons.verified_rounded,
                 selected: _verifiedOnly,
@@ -214,7 +230,28 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
 
           // Results list
           Expanded(
-            child: results.isEmpty
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.error_outline_rounded,
+                          size: 48, color: primary.withValues(alpha: 0.4)),
+                      AppGaps.h8,
+                      Text(_error!,
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.bodyMediumRegular(
+                              color: textColor.withValues(alpha: 0.6))),
+                      AppGaps.h16,
+                      TextButton(
+                        onPressed: _loadArtisans,
+                        child: Text('Retry',
+                            style: AppTextStyles.bodyMediumSemibold(
+                                color: primary)),
+                      ),
+                    ]),
+                  )
+                : results.isEmpty
                 ? Center(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.search_off_rounded,

@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
@@ -92,7 +93,7 @@ class _LoginPageState extends State<LoginPage> {
                     child: Column(
                       children: [
                         Text(
-                          'Fix Connect',
+                          AppConfig.appName,
                           style: Theme.of(context).textTheme.displayLarge,
                         ),
                         AppGaps.h4,
@@ -237,18 +238,19 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ],
                 ),
-                TextButton(
-                  onPressed: () =>
-                      context.read<AuthCubit>().continueAsGuest(),
-                  child: Text(
-                    'Browse Services as Guest',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.6),
+                if (AppConfig.isCustomer)
+                  TextButton(
+                    onPressed: () =>
+                        context.read<AuthCubit>().continueAsGuest(),
+                    child: Text(
+                      'Browse Services as Guest',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

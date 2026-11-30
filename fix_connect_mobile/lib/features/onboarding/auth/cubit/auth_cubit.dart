@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/core/network/token_storage.dart';
 import 'package:fix_connect_mobile/core/utils/onboarding_prefs.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/dto/user_dto.dart';
@@ -53,7 +54,11 @@ class AuthCubit extends Cubit<AuthState> {
     final hasToken = await _tokenStorage.hasToken();
     if (!hasToken) {
       final seen = await OnboardingPrefs.hasSeenOnboarding();
-      emit(seen ? const AuthGuest() : const AuthUnauthenticated());
+      emit(
+        (seen && AppConfig.isCustomer)
+            ? const AuthGuest()
+            : const AuthUnauthenticated(),
+      );
       return;
     }
     final userJson = await _tokenStorage.getUser();
@@ -77,8 +82,9 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   /// Call when the user logs out.
+  /// Customer flavor returns to guest browsing; Artisan flavor returns to login.
   void logOut() {
-    emit(const AuthUnauthenticated());
+    emit(AppConfig.isCustomer ? const AuthGuest() : const AuthUnauthenticated());
     _tokenStorage.clear();
   }
 

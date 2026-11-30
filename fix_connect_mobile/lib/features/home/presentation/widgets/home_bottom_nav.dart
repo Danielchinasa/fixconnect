@@ -7,6 +7,7 @@ class HomeBottomNav extends StatelessWidget {
   final void Function(int) onTap;
   final Color primary;
   final bool isDark;
+  final bool isArtisanMode;
 
   const HomeBottomNav({
     super.key,
@@ -14,9 +15,10 @@ class HomeBottomNav extends StatelessWidget {
     required this.onTap,
     required this.primary,
     required this.isDark,
+    this.isArtisanMode = false,
   });
 
-  static const _items = [
+  static const _customerItems = [
     _NavItem(
       label: 'Home',
       icon: Icons.home_outlined,
@@ -44,8 +46,27 @@ class HomeBottomNav extends StatelessWidget {
     ),
   ];
 
+  static const _artisanItems = [
+    _NavItem(
+      label: 'Orders',
+      icon: Icons.work_outline_rounded,
+      activeIcon: Icons.work_rounded,
+    ),
+    _NavItem(
+      label: 'Messages',
+      icon: Icons.chat_bubble_outline_rounded,
+      activeIcon: Icons.chat_bubble_rounded,
+    ),
+    _NavItem(
+      label: 'Profile',
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final items = isArtisanMode ? _artisanItems : _customerItems;
     final bg = isDark ? AppColors.surfaceDark : Colors.white;
     final inactiveColor = isDark
         ? AppColors.darkText.withOpacity(0.45)
@@ -68,8 +89,8 @@ class HomeBottomNav extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(_items.length, (i) {
-              final item = _items[i];
+            children: List.generate(items.length, (i) {
+              final item = items[i];
               final isActive = i == currentIndex;
               return _NavButton(
                 item: item,

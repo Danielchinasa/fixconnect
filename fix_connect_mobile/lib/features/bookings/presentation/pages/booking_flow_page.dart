@@ -92,6 +92,10 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
         ? artisan.categories.first.id
         : '';
     final addr = _selectedAddress!;
+    final imagePaths = _images
+        .whereType<XFile>()
+        .map((f) => f.path)
+        .toList();
     context.read<BookingCubit>().create(
       artisanProfileId: artisan.id,
       categoryId: categoryId,
@@ -99,6 +103,7 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
       scheduledDate: DateFormat('yyyy-MM-dd').format(_selectedDate!),
       timeSlot: _selectedSlot!,
       address: '${addr.address}, ${addr.city}, ${addr.state}',
+      imagePaths: imagePaths,
     );
   }
 

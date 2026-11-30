@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/core/network/token_storage.dart';
 import 'package:fix_connect_mobile/core/utils/screen_util.dart';
 import 'package:fix_connect_mobile/core/widgets/guest_auth_prompt.dart';
@@ -42,11 +43,23 @@ void main() {
 
     test('emits AuthGuest when onboarding was already seen and no token',
         () async {
+      AppConfig.setFlavor(AppFlavor.customer);
       SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
       final cubit = AuthCubit(_FakeTokenStorage(tokenPresent: false));
 
       await cubit.init();
       expect(cubit.state, isA<AuthGuest>());
+      await cubit.close();
+    });
+
+    test('artisan flavor requires login even after onboarding seen', () async {
+      AppConfig.setFlavor(AppFlavor.artisan);
+      SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+      final cubit = AuthCubit(_FakeTokenStorage(tokenPresent: false));
+
+      await cubit.init();
+      expect(cubit.state, isA<AuthUnauthenticated>());
+      AppConfig.setFlavor(AppFlavor.customer);
       await cubit.close();
     });
 
@@ -60,6 +73,22 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('has_seen_onboarding'), isTrue);
       await cubit.close();
+    });
+
+    test('logOut emits AuthGuest in customer flavor and AuthUnauthenticated in artisan flavor',
+        () async {
+      AppConfig.setFlavor(AppFlavor.customer);
+      final customerCubit = AuthCubit(_FakeTokenStorage(tokenPresent: true));
+      customerCubit.logOut();
+      expect(customerCubit.state, isA<AuthGuest>());
+      await customerCubit.close();
+
+      AppConfig.setFlavor(AppFlavor.artisan);
+      final artisanCubit = AuthCubit(_FakeTokenStorage(tokenPresent: true));
+      artisanCubit.logOut();
+      expect(artisanCubit.state, isA<AuthUnauthenticated>());
+      AppConfig.setFlavor(AppFlavor.customer);
+      await artisanCubit.close();
     });
   });
 

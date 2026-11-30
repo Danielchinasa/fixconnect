@@ -40,6 +40,7 @@ class BookingCubit extends Cubit<BookingState> {
     required String timeSlot,
     required String address,
     String? notes,
+    List<String> imagePaths = const [],
   }) async {
     emit(const BookingLoading());
     try {
@@ -51,6 +52,7 @@ class BookingCubit extends Cubit<BookingState> {
         timeSlot: timeSlot,
         address: address,
         notes: notes,
+        imagePaths: imagePaths,
       );
       emit(const BookingSuccess());
     } on UnauthorizedException {

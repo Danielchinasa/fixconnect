@@ -1,6 +1,9 @@
+import 'package:fix_connect_mobile/app/app_config.dart';
+import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/core/constants/integer_constants.dart';
+import 'package:fix_connect_mobile/core/utils/onboarding_prefs.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/carousel/data/carousel_model.dart';
@@ -36,7 +39,15 @@ class _CarouselPageState extends State<CarouselPage> {
   void onNextPage() {
     final isLastPage = _currentPage == widget.pages.length - 1;
     if (isLastPage) {
-      context.read<AuthCubit>().continueAsGuest();
+      if (AppConfig.isCustomer) {
+        context.read<AuthCubit>().continueAsGuest();
+      } else {
+        OnboardingPrefs.markOnboardingSeen().then((_) {
+          if (mounted) {
+            Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+          }
+        });
+      }
     } else {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 300),
@@ -103,7 +114,9 @@ class _CarouselPageState extends State<CarouselPage> {
               child: ButtonPrimary(
                 bgColor: Theme.of(context).primaryColor,
                 text: _currentPage == widget.pages.length - 1
-                    ? 'Browse Services'
+                    ? (AppConfig.isCustomer
+                        ? 'Browse Services'
+                        : 'Get Started')
                     : 'Next',
                 onTap: onNextPage,
               ),

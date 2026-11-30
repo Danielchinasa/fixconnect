@@ -1,4 +1,5 @@
 import 'package:fix_connect_mobile/app/app.dart';
+import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/app/theme/theme_cubit.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/network/api_client.dart';
@@ -8,7 +9,8 @@ import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dar
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-void main() async {
+Future<void> bootstrapApp(AppFlavor flavor) async {
+  AppConfig.setFlavor(flavor);
   WidgetsFlutterBinding.ensureInitialized();
   await initDependencies();
 
@@ -27,3 +29,5 @@ void main() async {
     ),
   );
 }
+
+void main() => bootstrapApp(AppConfig.flavor);

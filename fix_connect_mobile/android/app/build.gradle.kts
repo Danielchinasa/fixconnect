@@ -30,6 +30,20 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += "app"
+    productFlavors {
+        create("customer") {
+            dimension = "app"
+            applicationIdSuffix = ".customer"
+            resValue("string", "app_name", "FixConnect")
+        }
+        create("artisan") {
+            dimension = "app"
+            applicationIdSuffix = ".artisan"
+            resValue("string", "app_name", "FixConnect Pro")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

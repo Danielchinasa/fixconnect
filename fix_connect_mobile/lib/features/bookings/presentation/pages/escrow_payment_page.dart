@@ -25,15 +25,7 @@ class EscrowPaymentPage extends StatefulWidget {
 }
 
 class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
-  late String _currency;
-
-  static const _supported = ['NGN', 'USD'];
-
-  @override
-  void initState() {
-    super.initState();
-    _currency = EscrowPaymentCubit.defaultCurrency;
-  }
+  final String _currency = EscrowPaymentCubit.defaultCurrency;
 
   BookingModel get booking => widget.booking;
 
@@ -110,17 +102,6 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
                     booking: booking,
                     textColor: textColor,
                     surfaceColor: surfaceColor,
-                  ),
-                  AppGaps.h24,
-
-                  // ── Currency selector ────────────────────────────────────
-                  _CurrencySelector(
-                    selected: _currency,
-                    options: _supported,
-                    textColor: textColor,
-                    surfaceColor: surfaceColor,
-                    primary: primary,
-                    onChanged: (c) => setState(() => _currency = c),
                   ),
                   AppGaps.h24,
 
@@ -216,7 +197,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       txRef: txRef,
       amount: rawPrice,
       customer: customer,
-      paymentOptions: 'ussd, card, barter, payattitude',
+      paymentOptions: 'ussd, card, banktransfer, barter, payattitude',
       customization: Customization(
         title: 'FixConnect Escrow Payment',
         description: 'Payment for ${booking.service} by ${booking.artisanName}',
@@ -355,107 +336,6 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ── Currency Selector ─────────────────────────────────────────────────────────
-
-class _CurrencySelector extends StatelessWidget {
-  final String selected;
-  final List<String> options;
-  final Color textColor, surfaceColor, primary;
-  final ValueChanged<String> onChanged;
-
-  const _CurrencySelector({
-    required this.selected,
-    required this.options,
-    required this.textColor,
-    required this.surfaceColor,
-    required this.primary,
-    required this.onChanged,
-  });
-
-  static const _meta = <String, (String, String)>{
-    'NGN': ('🇳🇬', 'Nigerian Naira'),
-    'USD': ('🇺🇸', 'US Dollar'),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(AppSpacing.custom16),
-      decoration: BoxDecoration(
-        color: surfaceColor,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Pay with',
-            style: AppTextStyles.bodyMediumSemibold(color: textColor),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: options.map((code) {
-              final isSelected = code == selected;
-              final meta = _meta[code] ?? ('', code);
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => onChanged(code),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: EdgeInsets.only(
-                      right: code != options.last ? 10 : 0,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 12,
-                      horizontal: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? primary.withValues(alpha: 0.08)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isSelected
-                            ? primary
-                            : textColor.withValues(alpha: 0.12),
-                        width: isSelected ? 1.5 : 1,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(meta.$1, style: const TextStyle(fontSize: 20)),
-                        const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              code,
-                              style: AppTextStyles.bodyMediumBold(
-                                color: isSelected ? primary : textColor,
-                              ),
-                            ),
-                            Text(
-                              meta.$2,
-                              style: AppTextStyles.bodySmallRegular(
-                                color: textColor.withValues(alpha: 0.5),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
       ),
     );
   }

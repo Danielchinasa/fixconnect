@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
@@ -54,77 +55,84 @@ class _HomePageState extends State<HomePage> {
     final isDark = theme.brightness == Brightness.dark;
     final primary = theme.colorScheme.primary;
 
-    // Determine the user's auth status and role to show the appropriate tabs.
+    // Determine the user's auth status and flavor/role to show the right shell.
     final authState = context.watch<AuthCubit>().state;
     final isAuthenticated = authState is AuthAuthenticated;
     final isArtisan =
-        isAuthenticated && authState.user?.role == UserRole.artisan;
+        AppConfig.isArtisan ||
+        (isAuthenticated && authState.user?.role == UserRole.artisan);
 
-    // Built here (not static const) so the callback can be wired in.
-    final tabs = [
-      HomeTab(
-        onSeeAllServices: _switchToServicesTab,
-      ),
-      const ServicesAllPage(),
-      if (!isAuthenticated)
-        const GuestPromptView(
-          icon: Icons.calendar_today_rounded,
-          title: 'See Your Bookings',
-          message:
-              'Sign in or create a free account to book artisans and track your jobs.',
-        )
-      else if (isArtisan)
-        const ArtisanOrdersPage()
-      else
-        const BookingsPage(),
-      if (!isAuthenticated)
-        const GuestPromptView(
-          icon: Icons.chat_bubble_outline_rounded,
-          title: 'Your Messages',
-          message:
-              'Sign in or create a free account to chat with artisans.',
-        )
-      else
-        const _PlaceholderTab(
-          label: 'Messages',
-          icon: Icons.chat_bubble_rounded,
-        ),
-      if (!isAuthenticated)
-        const GuestPromptView(
-          icon: Icons.person_outline_rounded,
-          title: 'Your Profile',
-          message:
-              'Sign in or create a free account to manage your details and saved addresses.',
-        )
-      else if (isArtisan)
-        MultiBlocProvider(
-          providers: [
-            BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
-            BlocProvider(create: (_) => sl<AddressCubit>()..load()),
-            BlocProvider(
-              create: (_) => sl<MyArtisanProfileCubit>()..load(),
+    final tabs = isArtisan
+        ? <Widget>[
+            const ArtisanOrdersPage(),
+            const _PlaceholderTab(
+              label: 'Messages',
+              icon: Icons.chat_bubble_rounded,
             ),
-            // ReviewsCubit created without load(); artisan reviews are
-            // triggered once MyArtisanProfileCubit returns the profile ID.
-            BlocProvider(create: (_) => sl<ReviewsCubit>()),
-          ],
-          child: const UserProfilePage(),
-        )
-      else
-        MultiBlocProvider(
-          providers: [
-            BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
-            BlocProvider(create: (_) => sl<AddressCubit>()..load()),
-            BlocProvider(create: (_) => sl<ReviewsCubit>()..load()),
-          ],
-          child: const UserProfilePage(),
-        ),
-    ];
+            MultiBlocProvider(
+              providers: [
+                BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
+                BlocProvider(create: (_) => sl<AddressCubit>()..load()),
+                BlocProvider(
+                  create: (_) => sl<MyArtisanProfileCubit>()..load(),
+                ),
+                BlocProvider(create: (_) => sl<ReviewsCubit>()),
+              ],
+              child: const UserProfilePage(),
+            ),
+          ]
+        : <Widget>[
+            HomeTab(onSeeAllServices: _switchToServicesTab),
+            const ServicesAllPage(),
+            if (!isAuthenticated)
+              const GuestPromptView(
+                icon: Icons.calendar_today_rounded,
+                title: 'See Your Bookings',
+                message:
+                    'Sign in or create a free account to book artisans and track your jobs.',
+              )
+            else
+              const BookingsPage(),
+            if (!isAuthenticated)
+              const GuestPromptView(
+                icon: Icons.chat_bubble_outline_rounded,
+                title: 'Your Messages',
+                message:
+                    'Sign in or create a free account to chat with artisans.',
+              )
+            else
+              const _PlaceholderTab(
+                label: 'Messages',
+                icon: Icons.chat_bubble_rounded,
+              ),
+            if (!isAuthenticated)
+              const GuestPromptView(
+                icon: Icons.person_outline_rounded,
+                title: 'Your Profile',
+                message:
+                    'Sign in or create a free account to manage your details and saved addresses.',
+              )
+            else
+              MultiBlocProvider(
+                providers: [
+                  BlocProvider(
+                    create: (_) => sl<ProfileCubit>()..fetchProfile(),
+                  ),
+                  BlocProvider(create: (_) => sl<AddressCubit>()..load()),
+                  BlocProvider(create: (_) => sl<ReviewsCubit>()..load()),
+                ],
+                child: const UserProfilePage(),
+              ),
+          ];
+
+    final safeIndex = _currentNavIndex.clamp(0, tabs.length - 1);
 
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => sl<ServicesCubit>()..load()),
-        BlocProvider(create: (_) => sl<FeaturedArtisansCubit>()..load()),
+        if (!isArtisan) ...[
+          BlocProvider(create: (_) => sl<ServicesCubit>()..load()),
+          BlocProvider(create: (_) => sl<FeaturedArtisansCubit>()..load()),
+        ],
         if (isAuthenticated && isArtisan)
           BlocProvider(create: (_) => sl<ArtisanOrdersCubit>()..load()),
         if (isAuthenticated && !isArtisan)
@@ -132,12 +140,13 @@ class _HomePageState extends State<HomePage> {
       ],
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
-        body: IndexedStack(index: _currentNavIndex, children: tabs),
+        body: IndexedStack(index: safeIndex, children: tabs),
         bottomNavigationBar: HomeBottomNav(
-          currentIndex: _currentNavIndex,
+          currentIndex: safeIndex,
           onTap: (i) => setState(() => _currentNavIndex = i),
           primary: primary,
           isDark: isDark,
+          isArtisanMode: isArtisan,
         ),
       ),
     );

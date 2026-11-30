@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
@@ -36,7 +37,7 @@ class _SignupPageState extends State<SignupPage> {
   final FocusNode _focusNodePassword = FocusNode();
 
   bool _passwordObscured = true;
-  String _selectedRole = 'CUSTOMER';
+  final String _selectedRole = AppConfig.defaultRole;
 
   bool get _canSignUp =>
       _textEditingControllerFirstname.text.trim().isNotEmpty &&
@@ -129,50 +130,20 @@ class _SignupPageState extends State<SignupPage> {
                       children: [
                         /// Header
                         Text(
-                          'Create Account',
+                          AppConfig.isArtisan
+                              ? 'Create Worker Account'
+                              : 'Create Account',
                           style: Theme.of(context).textTheme.displayLarge,
                         ),
                         AppGaps.h4,
                         Text(
-                          'Find trusted experts or offer your skills.',
+                          AppConfig.isArtisan
+                              ? 'Sign up to receive job requests in your area.'
+                              : 'Create a free account to book trusted workers.',
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
 
                         AppGaps.h24,
-
-                        /// Role cards
-                        Text(
-                          'I am a…',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        AppGaps.h8,
-                        Row(
-                          children: [
-                            _RoleCard(
-                              icon: Icons.person_search_rounded,
-                              title: 'Customer',
-                              subtitle: 'I need a pro',
-                              selected: _selectedRole == 'CUSTOMER',
-                              onTap: () =>
-                                  setState(() => _selectedRole = 'CUSTOMER'),
-                              primary: primary,
-                              scheme: scheme,
-                            ),
-                            SizedBox(width: AppSpacing.custom16),
-                            _RoleCard(
-                              icon: Icons.construction_rounded,
-                              title: 'Artisan',
-                              subtitle: 'I fix things',
-                              selected: _selectedRole == 'ARTISAN',
-                              onTap: () =>
-                                  setState(() => _selectedRole = 'ARTISAN'),
-                              primary: primary,
-                              scheme: scheme,
-                            ),
-                          ],
-                        ),
-
-                        AppGaps.h16,
 
                         /// Name row
                         Row(
@@ -373,91 +344,6 @@ class _SignupPageState extends State<SignupPage> {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Role card ─────────────────────────────────────────────────────────────────
-
-class _RoleCard extends StatelessWidget {
-  const _RoleCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-    required this.primary,
-    required this.scheme,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-  final Color primary;
-  final ColorScheme scheme;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-          decoration: BoxDecoration(
-            color: selected
-                ? primary.withValues(alpha: 0.08)
-                : Colors.transparent,
-            border: Border.all(
-              color: selected ? primary : scheme.outlineVariant,
-              width: selected ? 2 : 1,
-            ),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: selected ? primary : scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: selected ? Colors.white : scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: selected ? primary : null,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (selected)
-                Icon(Icons.check_circle_rounded, size: 18, color: primary),
-            ],
           ),
         ),
       ),

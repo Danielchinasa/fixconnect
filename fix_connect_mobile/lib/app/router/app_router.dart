@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/utils/assets_helper.dart';
@@ -55,26 +56,47 @@ class RouteGenerator {
       case AppRoutes.onboarding:
         return MaterialPageRoute(
           builder: (_) => CarouselPage(
-            pages: <CarouselModel>[
-              CarouselModel(
-                image: ImageAssets.carouselFirst(),
-                title: 'Find Trusted Experts Near You',
-                description:
-                    'Discover verified professionals in your area, reviewed by real customers and ready to get the job done right.',
-              ),
-              CarouselModel(
-                image: ImageAssets.carouselSecond(),
-                title: 'Work Smarter, Earn More',
-                description:
-                    'Get more jobs, keep track of your bookings easily, connect with clients, and earn more money your way.',
-              ),
-              CarouselModel(
-                image: ImageAssets.carouselThird(),
-                title: 'Your Money Is Safe Until the Job Is Done',
-                description:
-                    'Your payments are completely safe, held securely, and only released when the work is done to your satisfaction.',
-              ),
-            ],
+            pages: AppConfig.isArtisan
+                ? <CarouselModel>[
+                    CarouselModel(
+                      image: ImageAssets.carouselSecond(),
+                      title: 'Get More Jobs Near You',
+                      description:
+                          'Receive job requests from customers in your area and grow your business.',
+                    ),
+                    CarouselModel(
+                      image: ImageAssets.carouselFirst(),
+                      title: 'Send Your Price & Manage Orders',
+                      description:
+                          'Review job details, send your quote, and keep track of every booking easily.',
+                    ),
+                    CarouselModel(
+                      image: ImageAssets.carouselThird(),
+                      title: 'Get Paid Safely for Every Job',
+                      description:
+                          'Customer payments are secured before you start and released as soon as the job is done.',
+                    ),
+                  ]
+                : <CarouselModel>[
+                    CarouselModel(
+                      image: ImageAssets.carouselFirst(),
+                      title: 'Find Trusted Workers Near You',
+                      description:
+                          'Discover verified professionals in your area, reviewed by real customers and ready to help.',
+                    ),
+                    CarouselModel(
+                      image: ImageAssets.carouselSecond(),
+                      title: 'Get a Free Quote First',
+                      description:
+                          'Tell the worker what you need fixed and get a clear price before you pay.',
+                    ),
+                    CarouselModel(
+                      image: ImageAssets.carouselThird(),
+                      title: 'Your Money Is Safe Until Done',
+                      description:
+                          'Your payment is held safely and only released when the work is done to your satisfaction.',
+                    ),
+                  ],
           ),
         );
       case AppRoutes.login:
