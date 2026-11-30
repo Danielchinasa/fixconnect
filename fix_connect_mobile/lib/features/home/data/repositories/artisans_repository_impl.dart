@@ -47,4 +47,8 @@ class ArtisansRepositoryImpl implements ArtisansRepository {
   @override
   Future<Result<List<ArtisanModel>>> getByCategory(String categoryId) =>
       _safeCall(() => _remoteDataSource.getByCategory(categoryId));
+
+  @override
+  Future<Result<List<ArtisanModel>>> getAll() =>
+      _safeCall(() => _remoteDataSource.getAll());
 }

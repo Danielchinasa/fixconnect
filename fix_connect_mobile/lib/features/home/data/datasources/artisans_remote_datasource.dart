@@ -21,6 +21,9 @@ abstract interface class ArtisansRemoteDataSource {
 
   /// Returns artisans that belong to the given [categoryId] via GET /artisans?categoryId=.
   Future<List<ArtisanModel>> getByCategory(String categoryId);
+
+  /// Returns all artisans via GET /artisans.
+  Future<List<ArtisanModel>> getAll();
 }
 
 class ArtisansRemoteDataSourceImpl implements ArtisansRemoteDataSource {
@@ -107,7 +110,16 @@ class ArtisansRemoteDataSourceImpl implements ArtisansRemoteDataSource {
       ApiConstants.artisans,
       queryParameters: {'categoryId': categoryId},
     );
-    final body = response.data;
+    return _parseArtisansList(response.data);
+  }
+
+  @override
+  Future<List<ArtisanModel>> getAll() async {
+    final response = await _api.get<dynamic>(ApiConstants.artisans);
+    return _parseArtisansList(response.data);
+  }
+
+  List<ArtisanModel> _parseArtisansList(dynamic body) {
     if (body == null) return [];
     List<dynamic> items;
     if (body is List) {

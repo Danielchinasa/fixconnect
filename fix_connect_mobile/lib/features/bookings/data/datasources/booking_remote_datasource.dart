@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:fix_connect_mobile/core/constants/api_constants.dart';
 import 'package:fix_connect_mobile/core/network/api_client.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
@@ -19,6 +20,7 @@ abstract interface class BookingRemoteDataSource {
     required String timeSlot,
     required String address,
     String? notes,
+    List<String> imagePaths = const [],
   });
 
   /// Sends a price quote for a pending booking.
@@ -122,19 +124,31 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     required String timeSlot,
     required String address,
     String? notes,
+    List<String> imagePaths = const [],
   }) async {
-    await _api.post<dynamic>(
-      ApiConstants.bookings,
-      data: {
-        'artisanProfileId': artisanProfileId,
-        'categoryId': categoryId,
-        'serviceDescription': serviceDescription,
-        'scheduledDate': scheduledDate,
-        'timeSlot': timeSlot,
-        'address': address,
-        if (notes != null && notes.isNotEmpty) 'notes': notes,
-      },
+    final fields = <String, dynamic>{
+      'artisanProfileId': artisanProfileId,
+      'categoryId': categoryId,
+      'serviceDescription': serviceDescription,
+      'scheduledDate': scheduledDate,
+      'timeSlot': timeSlot,
+      'address': address,
+      if (notes != null && notes.isNotEmpty) 'notes': notes,
+    };
+
+    if (imagePaths.isEmpty) {
+      await _api.post<dynamic>(ApiConstants.bookings, data: fields);
+      return;
+    }
+
+    final files = await Future.wait(
+      imagePaths.map((p) => MultipartFile.fromFile(p)),
     );
+    final formData = FormData.fromMap({
+      ...fields,
+      'images': files,
+    });
+    await _api.post<dynamic>(ApiConstants.bookings, data: formData);
   }
 
   @override
