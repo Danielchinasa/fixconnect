@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
@@ -9,12 +10,12 @@ class ServiceWhyChooseUs extends StatelessWidget {
   const ServiceWhyChooseUs({super.key});
 
   static const _items = [
-    (Icons.verified_user_outlined, 'Verified & Vetted',
-        'All artisans go through identity and skills verification'),
-    (Icons.payment_outlined, 'Secure Payments',
-        'Money held safely until you confirm job completion'),
-    (Icons.support_agent_rounded, '24/7 Support',
-        "We're here to help if anything doesn't go to plan"),
+    (Icons.verified_user_outlined, 'Checked Workers',
+        'We check identity and skills before anyone joins'),
+    (Icons.payment_outlined, 'Safe Payment',
+        'Your money is held safely until the job is done'),
+    (Icons.support_agent_rounded, 'Easy Help',
+        'Contact our team anytime you need support'),
   ];
 
   @override
@@ -22,13 +23,14 @@ class ServiceWhyChooseUs extends StatelessWidget {
     final textColor = context.textColor;
     final surfaceColor = context.surfaceColor;
     final primary = context.primary;
+    final accent = context.isDark ? AppColors.sand : primary;
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: AppSpacing.custom16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(width: 4, height: 18,
-              decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(2))),
+              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(2))),
           AppGaps.w8,
           Text('Why FixConnect?', style: AppTextStyles.bodyLargeBold(color: textColor)),
         ]),
@@ -43,8 +45,8 @@ class ServiceWhyChooseUs extends StatelessWidget {
               Container(
                 width: 42, height: 42,
                 decoration: BoxDecoration(
-                    color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                child: Icon(item.$1, color: primary, size: 22),
+                    color: accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                child: Icon(item.$1, color: accent, size: 22),
               ),
               AppGaps.w16,
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

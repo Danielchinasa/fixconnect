@@ -579,6 +579,112 @@ class _DetailsStep extends StatelessWidget {
     this.onRemoveImage,
   });
 
+  static const _quickIssues = [
+    'It stopped working',
+    'Something is leaking',
+    'Needs repair or fixing',
+    'New installation needed',
+    'Come and check what is wrong',
+    'Part needs to be replaced',
+  ];
+
+  void _tapIssue(String issue) {
+    final current = notesCtrl.text.trim();
+    if (current.isEmpty) {
+      notesCtrl.text = issue;
+    } else if (!current.toLowerCase().contains(issue.toLowerCase())) {
+      notesCtrl.text = '$current, $issue';
+    }
+    notesCtrl.selection = TextSelection.fromPosition(
+      TextPosition(offset: notesCtrl.text.length),
+    );
+  }
+
+  Future<void> _showInlineAddAddress(BuildContext context) async {
+    final addressCubit = context.read<AddressCubit>();
+    final labelCtrl = TextEditingController(text: 'Home');
+    final streetCtrl = TextEditingController();
+    final cityCtrl = TextEditingController();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.bgColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          20,
+          24,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Add Service Address',
+                style: AppTextStyles.header4Bold(color: textColor),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: labelCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Label (e.g. Home, Office)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: streetCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Street Address',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: cityCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Area / City (e.g. Ikeja, Lekki)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 20),
+              ButtonPrimary(
+                text: 'Save Address',
+                bgColor: primary,
+                onTap: () async {
+                  if (streetCtrl.text.trim().isEmpty ||
+                      cityCtrl.text.trim().isEmpty) {
+                    return;
+                  }
+                  Navigator.pop(ctx);
+                  await addressCubit.create(
+                    label: labelCtrl.text.trim().isEmpty
+                        ? 'Home'
+                        : labelCtrl.text.trim(),
+                    address: streetCtrl.text.trim(),
+                    city: cityCtrl.text.trim(),
+                    province: 'Lagos',
+                    isDefault: true,
+                  );
+                  final s = addressCubit.state;
+                  if (s is AddressLoaded && s.addresses.isNotEmpty) {
+                    onAddressSelected(s.addresses.last);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -590,7 +696,7 @@ class _DetailsStep extends StatelessWidget {
           Row(
             children: [
               Text(
-                'Describe what you need',
+                'What do you need fixed?',
                 style: AppTextStyles.bodyLargeBold(color: textColor),
               ),
               const SizedBox(width: 4),
@@ -599,11 +705,47 @@ class _DetailsStep extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Required — help the artisan prepare by describing the job.',
+            'Tap a quick option below or type what is wrong.',
             // ignore: lines_longer_than_80_chars
             style: AppTextStyles.bodySmallRegular(
               color: textColor.withValues(alpha: 0.55),
             ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _quickIssues.map((issue) {
+              final selected = notesCtrl.text
+                  .toLowerCase()
+                  .contains(issue.toLowerCase());
+              return GestureDetector(
+                onTap: () => _tapIssue(issue),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? primary
+                        : surfaceColor,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: selected
+                          ? primary
+                          : textColor.withValues(alpha: 0.14),
+                    ),
+                  ),
+                  child: Text(
+                    issue,
+                    style: AppTextStyles.bodySmallMedium(
+                      color: selected ? Colors.white : textColor,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
           ),
           const SizedBox(height: 12),
           Container(
@@ -696,11 +838,24 @@ class _DetailsStep extends StatelessWidget {
             }),
           ),
           AppGaps.h24,
-          Text(
-            'Service location',
-            style: AppTextStyles.bodyLargeBold(color: textColor),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Service location',
+                style: AppTextStyles.bodyLargeBold(color: textColor),
+              ),
+              TextButton.icon(
+                onPressed: () => _showInlineAddAddress(context),
+                icon: Icon(Icons.add_rounded, size: 18, color: primary),
+                label: Text(
+                  'Add new',
+                  style: AppTextStyles.bodySmallSemibold(color: primary),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           BlocBuilder<AddressCubit, AddressState>(
             builder: (context, state) {
               if (state is AddressLoading) {
@@ -710,10 +865,36 @@ class _DetailsStep extends StatelessWidget {
                   ? state.addresses
                   : <SavedAddress>[];
               if (addresses.isEmpty) {
-                return Text(
-                  'No saved addresses. Add one in your profile.',
-                  style: AppTextStyles.bodySmallRegular(
-                    color: textColor.withValues(alpha: 0.55),
+                return GestureDetector(
+                  onTap: () => _showInlineAddAddress(context),
+                  child: Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(AppSpacing.custom16),
+                    decoration: BoxDecoration(
+                      color: surfaceColor,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: primary.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.add_location_alt_rounded,
+                          color: primary,
+                          size: 24,
+                        ),
+                        SizedBox(width: AppSpacing.custom12),
+                        Expanded(
+                          child: Text(
+                            'Tap here to add your address',
+                            style: AppTextStyles.bodyMediumSemibold(
+                              color: primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               }

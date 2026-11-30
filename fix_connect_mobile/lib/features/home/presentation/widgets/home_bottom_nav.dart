@@ -35,11 +35,6 @@ class HomeBottomNav extends StatelessWidget {
       activeIcon: Icons.calendar_today_rounded,
     ),
     _NavItem(
-      label: 'Messages',
-      icon: Icons.chat_bubble_outline_rounded,
-      activeIcon: Icons.chat_bubble_rounded,
-    ),
-    _NavItem(
       label: 'Profile',
       icon: Icons.person_outline_rounded,
       activeIcon: Icons.person_rounded,
@@ -53,9 +48,9 @@ class HomeBottomNav extends StatelessWidget {
       activeIcon: Icons.work_rounded,
     ),
     _NavItem(
-      label: 'Messages',
-      icon: Icons.chat_bubble_outline_rounded,
-      activeIcon: Icons.chat_bubble_rounded,
+      label: 'Earnings',
+      icon: Icons.account_balance_wallet_outlined,
+      activeIcon: Icons.account_balance_wallet_rounded,
     ),
     _NavItem(
       label: 'Profile',

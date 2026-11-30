@@ -14,7 +14,6 @@ class ServiceBookButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = context.primary;
-    final isDark = context.isDark;
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Container(
@@ -50,16 +49,16 @@ class ServiceBookButton extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
+              const Icon(
                 Icons.search_rounded,
-                color: isDark ? Colors.black87 : Colors.white,
+                color: Colors.white,
                 size: 20,
               ),
               AppGaps.w8,
               Text(
-                'Find a ${service.name} Pro',
+                'See ${service.name} Workers',
                 style: AppTextStyles.bodyLargeSemibold(
-                  color: isDark ? Colors.black87 : Colors.white,
+                  color: Colors.white,
                 ),
               ),
             ],

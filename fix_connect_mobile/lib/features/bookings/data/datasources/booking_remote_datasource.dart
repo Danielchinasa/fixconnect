@@ -59,6 +59,10 @@ abstract interface class BookingRemoteDataSource {
   /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "RELEASED" }`
   Future<void> confirmCompletion({required String bookingId});
 
+  /// Customer cancels a booking.
+  /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "CANCELLED" }`
+  Future<void> cancelBooking({required String bookingId, String? reason});
+
   /// Customer raises a dispute on a completed booking.
   /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "DISPUTED" }`
   Future<void> raiseDispute({required String bookingId, String? reason});
@@ -224,6 +228,20 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     await _api.patch<dynamic>(
       '${ApiConstants.bookings}/$bookingId/status',
       data: {'status': 'COMPLETED'},
+    );
+  }
+
+  @override
+  Future<void> cancelBooking({
+    required String bookingId,
+    String? reason,
+  }) async {
+    await _api.patch<dynamic>(
+      '${ApiConstants.bookings}/$bookingId/status',
+      data: {
+        'status': 'CANCELLED',
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
     );
   }
 

@@ -51,26 +51,27 @@ class ServiceHeroHeader extends StatelessWidget {
               ),
             ),
           ),
-          SafeArea(
+          Positioned.fill(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.custom24,
-                AppSpacing.custom52,
+                MediaQuery.paddingOf(context).top + 52,
                 AppSpacing.custom24,
-                AppSpacing.custom24,
+                AppSpacing.custom20,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 72,
-                    height: 72,
+                    width: 64,
+                    height: 64,
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.10),
-                      borderRadius: BorderRadius.circular(20),
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: Colors.black.withOpacity(0.18),
+                        color: Colors.white.withValues(alpha: 0.25),
                         width: 1.5,
                       ),
                     ),
@@ -79,34 +80,36 @@ class ServiceHeroHeader extends StatelessWidget {
                       serviceName: service.name,
                     ),
                   ),
-                  AppGaps.h16,
+                  AppGaps.h10,
                   Text(
                     service.name,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 30,
+                      fontSize: 28,
                       fontWeight: FontWeight.w800,
                       height: 1.1,
                       letterSpacing: -0.5,
                       fontFamily: 'Inter',
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   AppGaps.h8,
-                  Row(
+                  const Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
                       ServiceHeroBadge(
                         icon: Icons.verified_rounded,
                         label: 'Verified Pros',
                       ),
-                      const SizedBox(width: 8),
                       ServiceHeroBadge(
                         icon: Icons.timer_outlined,
                         label: 'Fast Response',
                       ),
-                      const SizedBox(width: 8),
                       ServiceHeroBadge(
                         icon: Icons.shield_outlined,
-                        label: 'Insured',
+                        label: 'Safe Payment',
                       ),
                     ],
                   ),

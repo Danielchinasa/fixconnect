@@ -33,21 +33,21 @@ extension BookingStatusExtension on BookingStatus {
   String get label {
     switch (this) {
       case BookingStatus.pending:
-        return 'Pending';
+        return 'Waiting for Price';
       case BookingStatus.quoteSent:
-        return 'Quote Sent';
+        return 'Price Ready';
       case BookingStatus.declined:
         return 'Declined';
       case BookingStatus.confirmed:
-        return 'Confirmed';
+        return 'Ready to Pay';
       case BookingStatus.cancelled:
         return 'Cancelled';
       case BookingStatus.inProgress:
-        return 'In Progress';
+        return 'Work in Progress';
       case BookingStatus.pendingConfirmation:
-        return 'Pending Confirmation';
+        return 'Confirm Job Done';
       case BookingStatus.completed:
-        return 'Completed';
+        return 'Done';
     }
   }
 

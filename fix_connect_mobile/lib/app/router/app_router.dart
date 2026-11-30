@@ -36,6 +36,7 @@ import 'package:fix_connect_mobile/features/onboarding/auth/presentation/pages/s
 import 'package:fix_connect_mobile/features/onboarding/carousel/data/carousel_model.dart';
 import 'package:fix_connect_mobile/features/onboarding/carousel/presentation/carousel_page.dart';
 import 'package:fix_connect_mobile/features/onboarding/splash_gate_page.dart';
+import 'package:fix_connect_mobile/features/profile/presentation/pages/artisan_verification_page.dart';
 import 'package:fix_connect_mobile/features/profile/presentation/pages/edit_profile_page.dart';
 import 'package:fix_connect_mobile/features/profile/presentation/pages/payment_methods_page.dart';
 import 'package:fix_connect_mobile/features/profile/presentation/pages/personal_information_page.dart';
@@ -205,6 +206,10 @@ class RouteGenerator {
       case AppRoutes.artisanSetup:
         final user = settings.arguments as UserEntity?;
         return MaterialPageRoute(builder: (_) => ArtisanSetupPage(user: user));
+      case AppRoutes.artisanVerification:
+        return MaterialPageRoute(
+          builder: (_) => const ArtisanVerificationPage(),
+        );
       case AppRoutes.artisansAll:
         final artisans = settings.arguments as List<ArtisanModel>;
         return MaterialPageRoute(

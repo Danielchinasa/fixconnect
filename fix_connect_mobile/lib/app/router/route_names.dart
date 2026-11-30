@@ -36,6 +36,7 @@ class AppRoutes {
 
   // ── Artisan onboarding ───────────────────────────────────────────────────────
   static const artisanSetup = '/artisan-setup';
+  static const artisanVerification = '/artisan-verification';
 
   // ── Listings ─────────────────────────────────────────────────────────────────
   static const artisansAll = '/artisans-all';

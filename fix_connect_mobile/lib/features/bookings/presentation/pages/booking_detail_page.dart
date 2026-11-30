@@ -11,6 +11,7 @@ import 'package:fix_connect_mobile/core/widgets/confirm_sheet.dart';
 import 'package:fix_connect_mobile/core/widgets/sheet_handle.dart';
 import 'package:fix_connect_mobile/features/bookings/data/datasources/booking_remote_datasource.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/widgets/booking_actions_sheets.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:flutter/material.dart';
@@ -53,9 +54,8 @@ class BookingDetailPage extends StatelessWidget {
       ),
       child: Scaffold(
         backgroundColor: bgColor,
-        // ── Floating footer for pendingConfirmation (customer) ──────────
-        bottomNavigationBar:
-            !isArtisanView &&
+        // ── Floating footer (pendingConfirmation, cancellable, or reportable)
+        bottomNavigationBar: !isArtisanView &&
                 booking.status == BookingStatus.pendingConfirmation
             ? _PendingConfirmationFooter(
                 booking: booking,
@@ -64,7 +64,34 @@ class BookingDetailPage extends StatelessWidget {
                 bgColor: bgColor,
                 isArtisanView: isArtisanView,
               )
-            : null,
+            : !isArtisanView &&
+                    (booking.status == BookingStatus.pending ||
+                        booking.status == BookingStatus.quoteSent ||
+                        booking.status == BookingStatus.confirmed)
+                ? _StickyActionFooter(
+                    label: 'Cancel Booking',
+                    icon: Icons.cancel_outlined,
+                    textColor: textColor,
+                    bgColor: bgColor,
+                    onTap: () async {
+                      final ok = await showCancelBookingSheet(context, booking);
+                      if (ok && context.mounted) Navigator.pop(context);
+                    },
+                  )
+                : !isArtisanView &&
+                        booking.status == BookingStatus.inProgress
+                    ? _StickyActionFooter(
+                        label: 'Report Worker',
+                        icon: Icons.flag_outlined,
+                        textColor: textColor,
+                        bgColor: bgColor,
+                        onTap: () async {
+                          final ok =
+                              await showReportArtisanSheet(context, booking);
+                          if (ok && context.mounted) Navigator.pop(context);
+                        },
+                      )
+                    : null,
         body: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
@@ -704,44 +731,23 @@ class _ActionButtons extends StatelessWidget {
           if (!isArtisanView) ...[
             if (booking.status == BookingStatus.quoteSent) ...[
               _FilledBtn(
-                label: 'Accept Quote  •  ${booking.totalPrice}',
+                label: 'Accept Price & Pay Safely  •  ${booking.totalPrice}',
                 icon: Icons.check_circle_rounded,
-                color: AppColors.secondary,
+                color: AppColors.success,
                 onTap: () => _confirmAcceptQuote(context),
               ),
               AppGaps.h10,
-              _ActionBtn(
-                label: 'Cancel Booking',
-                icon: Icons.cancel_outlined,
-                color: AppColors.error,
-                onTap: () {},
-              ),
             ],
-            if (booking.status == BookingStatus.pending ||
-                booking.status == BookingStatus.confirmed) ...[
-              if (booking.status == BookingStatus.confirmed)
-                _FilledBtn(
-                  label: 'Pay ${booking.totalPrice} into Escrow',
-                  icon: Icons.shield_rounded,
-                  color: primary,
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pushNamed(AppRoutes.escrowPayment, arguments: booking),
-                ),
-              if (booking.status == BookingStatus.confirmed) AppGaps.h10,
-              _ActionBtn(
-                label: 'Reschedule',
-                icon: Icons.edit_calendar_rounded,
+            if (booking.status == BookingStatus.confirmed) ...[
+              _FilledBtn(
+                label: 'Pay ${booking.totalPrice} Safely',
+                icon: Icons.shield_rounded,
                 color: primary,
-                onTap: () {},
+                onTap: () => Navigator.of(
+                  context,
+                ).pushNamed(AppRoutes.escrowPayment, arguments: booking),
               ),
               AppGaps.h10,
-              _ActionBtn(
-                label: 'Cancel Booking',
-                icon: Icons.cancel_outlined,
-                color: AppColors.error,
-                onTap: () {},
-              ),
             ],
             if (booking.status == BookingStatus.completed) ...[
               _ActionBtn(
@@ -752,21 +758,7 @@ class _ActionButtons extends StatelessWidget {
                   context,
                 ).pushNamed(AppRoutes.writeReview, arguments: booking),
               ),
-              AppGaps.h10,
-              _ActionBtn(
-                label: 'Book Again',
-                icon: Icons.replay_rounded,
-                color: AppColors.secondary,
-                onTap: () {},
-              ),
             ],
-            if (booking.status == BookingStatus.cancelled)
-              _ActionBtn(
-                label: 'Book Again',
-                icon: Icons.replay_rounded,
-                color: primary,
-                onTap: () {},
-              ),
           ],
         ],
       ),
@@ -1394,6 +1386,53 @@ class _ActionBtn extends StatelessWidget {
 }
 
 // ── Floating footer for pending confirmation ────────────────────────────────
+
+class _StickyActionFooter extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color textColor;
+  final Color bgColor;
+  final VoidCallback onTap;
+
+  const _StickyActionFooter({
+    required this.label,
+    required this.icon,
+    required this.textColor,
+    required this.bgColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.custom16,
+        AppSpacing.custom12,
+        AppSpacing.custom16,
+        MediaQuery.of(context).padding.bottom + AppSpacing.custom12,
+      ),
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(
+          top: BorderSide(color: textColor.withValues(alpha: 0.08)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: _ActionBtn(
+        label: label,
+        icon: icon,
+        color: AppColors.error,
+        onTap: onTap,
+      ),
+    );
+  }
+}
 
 class _PendingConfirmationFooter extends StatelessWidget {
   final BookingModel booking;
