@@ -3,8 +3,8 @@ import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
-import 'package:fix_connect_mobile/features/home/data/datasources/home_mock_datasource.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
+import 'package:fix_connect_mobile/features/home/data/models/review_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/artisan_profile_cubit.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan/artisan_about_section.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan/artisan_booking_bar.dart';
@@ -98,7 +98,9 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
       builder: (context, state) {
         final artisan = _currentArtisan(state);
         final isLoading = state is ArtisanProfileLoading;
-        final reviews = HomeMockDatasource.getReviewsForArtisan(artisan.id);
+        final reviews = state is ArtisanProfileLoaded
+            ? state.reviews
+            : <ReviewModel>[];
         final samples = workSamplesForSpecialty(artisan.specialty);
         final bgColor = isDark
             ? AppColors.darkBackground
@@ -185,6 +187,7 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
                     SliverToBoxAdapter(
                       child: _StatsRow(
                         artisan: artisan,
+                        reviewCount: reviews.length,
                         textColor: textColor,
                         surfaceColor: surfaceColor,
                         primary: primary,
@@ -256,12 +259,14 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
 // ── Stats row ─────────────────────────────────────────────────────────────────
 class _StatsRow extends StatelessWidget {
   final ArtisanModel artisan;
+  final int reviewCount;
   final Color textColor;
   final Color surfaceColor;
   final Color primary;
 
   const _StatsRow({
     required this.artisan,
+    required this.reviewCount,
     required this.textColor,
     required this.surfaceColor,
     required this.primary,
@@ -318,7 +323,7 @@ class _StatsRow extends StatelessWidget {
               child: ProfileStatCell(
                 icon: Icons.chat_bubble_rounded,
                 iconColor: primary,
-                value: '${artisan.reviews}',
+                value: '$reviewCount',
                 label: 'Reviews',
                 textColor: textColor,
               ),

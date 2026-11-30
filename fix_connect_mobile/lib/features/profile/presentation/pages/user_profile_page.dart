@@ -3,6 +3,7 @@ import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
+import 'package:fix_connect_mobile/features/home/presentation/cubit/my_artisan_profile_cubit.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/section_header.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
@@ -31,6 +32,30 @@ class UserProfilePage extends StatefulWidget {
 class _UserProfilePageState extends State<UserProfilePage> {
   bool _notificationsEnabled = true;
 
+  @override
+  void initState() {
+    super.initState();
+    // IndexedStack renders all tabs eagerly, so MyArtisanProfileCubit may
+    // already be in the Loaded state by the time our BlocListener subscribes.
+    // Check the current state in a post-frame callback to cover that case.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _maybeLoadArtisanReviews(),
+    );
+  }
+
+  void _maybeLoadArtisanReviews() {
+    if (!mounted) return;
+    final authState = context.read<AuthCubit>().state;
+    if (authState is! AuthAuthenticated) return;
+    if (authState.user?.role != UserRole.artisan) return;
+    // Guard: cubit only exists in the artisan branch of home_page.dart
+    final artisanState = context.read<MyArtisanProfileCubit>().state;
+    if (artisanState is MyArtisanProfileLoaded) {
+      context.read<ReviewsCubit>().loadArtisanReviews(artisanState.artisan.id);
+    }
+    // BlocListener in _buildProfilePage handles the case where load is still in-flight.
+  }
+
   void _push(String route) => Navigator.of(context).pushNamed(route);
 
   void _pushSavedAddresses() {
@@ -45,11 +70,21 @@ class _UserProfilePageState extends State<UserProfilePage> {
   }
 
   void _pushMyReviews() {
+    // For artisans, pass their profile ID so MyReviewsPage loads received reviews.
+    String? artisanProfileId;
+    final authState = context.read<AuthCubit>().state;
+    if (authState is AuthAuthenticated &&
+        authState.user?.role == UserRole.artisan) {
+      final artisanState = context.read<MyArtisanProfileCubit>().state;
+      if (artisanState is MyArtisanProfileLoaded) {
+        artisanProfileId = artisanState.artisan.id;
+      }
+    }
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BlocProvider.value(
           value: context.read<ReviewsCubit>(),
-          child: const MyReviewsPage(),
+          child: MyReviewsPage(artisanProfileId: artisanProfileId),
         ),
       ),
     );
@@ -73,13 +108,34 @@ class _UserProfilePageState extends State<UserProfilePage> {
     final textColor = context.textColor;
     final primary = context.primary;
 
+    final isArtisan =
+        (context.read<AuthCubit>().state is AuthAuthenticated) &&
+        (context.read<AuthCubit>().state as AuthAuthenticated).user?.role ==
+            UserRole.artisan;
+
     // Keep AuthCubit in sync when ProfileCubit fetches fresh data.
-    return BlocListener<ProfileCubit, ProfileState>(
-      listener: (context, state) {
-        if (state is ProfileLoaded) {
-          context.read<AuthCubit>().logIn(state.user);
-        }
-      },
+    // For artisans also listen to MyArtisanProfileCubit so we can load
+    // their received reviews once their profile ID is known.
+    final listeners = <BlocListenerBase<dynamic, dynamic>>[
+      BlocListener<ProfileCubit, ProfileState>(
+        listener: (context, state) {
+          if (state is ProfileLoaded) {
+            context.read<AuthCubit>().logIn(state.user);
+          }
+        },
+      ),
+      if (isArtisan)
+        BlocListener<MyArtisanProfileCubit, MyArtisanProfileState>(
+          listener: (context, state) {
+            if (state is MyArtisanProfileLoaded) {
+              context.read<ReviewsCubit>().loadArtisanReviews(state.artisan.id);
+            }
+          },
+        ),
+    ];
+
+    return MultiBlocListener(
+      listeners: listeners,
       child: BlocBuilder<AuthCubit, AuthState>(
         builder: (context, authState) {
           final user = authState is AuthAuthenticated ? authState.user : null;
@@ -213,9 +269,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         // Removed 'My Bookings' and 'Saved Artisans' as requested
                         BlocBuilder<ReviewsCubit, ReviewsState>(
                           builder: (context, reviewsState) {
-                            final count = reviewsState is ReviewsLoaded
-                                ? reviewsState.reviews.length
-                                : 0;
+                            final isArtisan = user?.role == UserRole.artisan;
+                            final count = switch (reviewsState) {
+                              ReviewsLoaded(
+                                :final artisanReviews,
+                                :final reviews,
+                              ) =>
+                                isArtisan
+                                    ? artisanReviews.length
+                                    : reviews.length,
+                              _ => 0,
+                            };
                             final subtitle = count == 1
                                 ? '1 review'
                                 : '$count reviews';

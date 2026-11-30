@@ -22,7 +22,10 @@ enum BookingStatus {
   /// Payment held in escrow — artisan working.
   inProgress,
 
-  /// Artisan marked job done — escrow released.
+  /// Artisan marked job done — awaiting customer confirmation.
+  pendingConfirmation,
+
+  /// Customer confirmed — job complete, escrow released.
   completed,
 }
 
@@ -41,6 +44,8 @@ extension BookingStatusExtension on BookingStatus {
         return 'Cancelled';
       case BookingStatus.inProgress:
         return 'In Progress';
+      case BookingStatus.pendingConfirmation:
+        return 'Pending Confirmation';
       case BookingStatus.completed:
         return 'Completed';
     }
@@ -60,6 +65,8 @@ extension BookingStatusExtension on BookingStatus {
         return const Color(0xFFEF4444);
       case BookingStatus.inProgress:
         return const Color(0xFFFF9500);
+      case BookingStatus.pendingConfirmation:
+        return const Color(0xFFF59E0B);
       case BookingStatus.completed:
         return const Color(0xFF22C55E);
     }
@@ -79,6 +86,8 @@ extension BookingStatusExtension on BookingStatus {
         return Icons.cancel_rounded;
       case BookingStatus.inProgress:
         return Icons.construction_rounded;
+      case BookingStatus.pendingConfirmation:
+        return Icons.hourglass_bottom_rounded;
       case BookingStatus.completed:
         return Icons.task_alt_rounded;
     }
@@ -90,7 +99,9 @@ extension BookingStatusExtension on BookingStatus {
 
   /// Whether the customer still has an action to take.
   bool get awaitingCustomer =>
-      this == BookingStatus.quoteSent || this == BookingStatus.confirmed;
+      this == BookingStatus.quoteSent ||
+      this == BookingStatus.confirmed ||
+      this == BookingStatus.pendingConfirmation;
 }
 
 // 📚 CONCEPT: Data models (also called Entities) represent the shape of your data.
@@ -133,6 +144,7 @@ class BookingModel {
   final String totalPrice;
   final BookingStatus status;
   final String? notes; // nullable — notes are optional
+  final DateTime? updatedAt; // used for 24h auto-release countdown
 
   const BookingModel({
     required this.id,
@@ -152,6 +164,7 @@ class BookingModel {
     required this.totalPrice,
     required this.status,
     this.notes,
+    this.updatedAt,
   });
 
   factory BookingModel.fromJson(Map<String, dynamic> json) {
@@ -229,6 +242,7 @@ class BookingModel {
       totalPrice: _formatPrice(json['totalAmount'] ?? json['quotedPrice']),
       status: status,
       notes: json['notes'] as String?,
+      updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
     );
   }
 
@@ -258,7 +272,12 @@ class BookingModel {
         return BookingStatus.cancelled;
       case 'in_progress':
       case 'inprogress':
+      case 'held':
         return BookingStatus.inProgress;
+      case 'pending_confirmation':
+      case 'pendingconfirmation':
+      case 'pending_confirm':
+        return BookingStatus.pendingConfirmation;
       case 'completed':
         return BookingStatus.completed;
       default:

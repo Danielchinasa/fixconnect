@@ -38,7 +38,8 @@ class _BookingsPageState extends State<BookingsPage>
             b.status == BookingStatus.pending ||
             b.status == BookingStatus.quoteSent ||
             b.status == BookingStatus.confirmed ||
-            b.status == BookingStatus.inProgress,
+            b.status == BookingStatus.inProgress ||
+            b.status == BookingStatus.pendingConfirmation,
       )
       .toList();
 

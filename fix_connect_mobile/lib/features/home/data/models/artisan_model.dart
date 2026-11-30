@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/core/constants/api_constants.dart';
 import 'package:fix_connect_mobile/features/home/data/models/service_category_model.dart';
 import 'package:flutter/material.dart';
 
@@ -97,7 +98,7 @@ class ArtisanModel {
       isVerified: json['isVerified'] as bool? ?? false,
       isOnline: json['isOnline'] as bool? ?? false,
       isFeatured: json['isFeatured'] as bool? ?? false,
-      avatarUrl: user?['avatarUrl'] as String?,
+      avatarUrl: ApiConstants.resolveUrl(user?['avatarUrl'] as String?),
       phone: user?['phone'] as String? ?? '',
       location: json['location'] as String? ?? '',
       bio: json['bio'] as String? ?? '',

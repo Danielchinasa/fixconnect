@@ -4,6 +4,8 @@ import 'package:fix_connect_mobile/core/utils/assets_helper.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/pages/booking_detail_page.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/pages/booking_flow_page.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/pages/escrow_payment_page.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/pages/job_completion_page.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/pages/write_review_page.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/pages/search_results_page.dart';
@@ -39,6 +41,7 @@ import 'package:fix_connect_mobile/features/profile/presentation/pages/personal_
 import 'package:fix_connect_mobile/features/profile/presentation/pages/saved_addresses_page.dart';
 import 'package:fix_connect_mobile/features/profile/presentation/pages/settings_page.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/booking_cubit.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/cubit/escrow_payment_cubit.dart';
 import 'package:fix_connect_mobile/features/profile/presentation/cubit/address_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -149,6 +152,19 @@ class RouteGenerator {
         final booking = settings.arguments as BookingModel;
         return MaterialPageRoute(
           builder: (_) => BookingDetailPage(booking: booking),
+        );
+      case AppRoutes.escrowPayment:
+        final booking = settings.arguments as BookingModel;
+        return MaterialPageRoute(
+          builder: (_) => BlocProvider(
+            create: (_) => sl<EscrowPaymentCubit>(),
+            child: EscrowPaymentPage(booking: booking),
+          ),
+        );
+      case AppRoutes.jobCompletion:
+        final booking = settings.arguments as BookingModel;
+        return MaterialPageRoute(
+          builder: (_) => JobCompletionPage(booking: booking),
         );
       case AppRoutes.writeReview:
         final booking = settings.arguments as BookingModel;

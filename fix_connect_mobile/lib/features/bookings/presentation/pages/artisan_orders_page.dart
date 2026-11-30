@@ -27,13 +27,14 @@ class _ArtisanOrdersPageState extends State<ArtisanOrdersPage>
   List<BookingModel> _newRequests(ArtisanOrdersState state) =>
       _all(state).where((b) => b.status == BookingStatus.pending).toList();
 
-  /// Bookings that have been quoted, confirmed, or are in progress.
+  /// Bookings that have been quoted, confirmed, in progress, or awaiting customer confirmation.
   List<BookingModel> _active(ArtisanOrdersState state) => _all(state)
       .where(
         (b) =>
             b.status == BookingStatus.quoteSent ||
             b.status == BookingStatus.confirmed ||
-            b.status == BookingStatus.inProgress,
+            b.status == BookingStatus.inProgress ||
+            b.status == BookingStatus.pendingConfirmation,
       )
       .toList();
 
@@ -133,43 +134,6 @@ class _ArtisanOrdersPageState extends State<ArtisanOrdersPage>
                 ),
               ),
 
-              // ─── Summary stats row ────────────────────────────────────
-              if (state is ArtisanOrdersLoaded) ...[
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.custom16,
-                  ),
-                  child: Row(
-                    children: [
-                      _StatChip(
-                        label: 'New',
-                        count: newRequests.length,
-                        color: const Color(0xFF0dd0f0),
-                        isDark: isDark,
-                      ),
-                      SizedBox(width: AppSpacing.custom8),
-                      _StatChip(
-                        label: 'Active',
-                        count: active.length,
-                        color: const Color(0xFFFF9500),
-                        isDark: isDark,
-                      ),
-                      SizedBox(width: AppSpacing.custom8),
-                      _StatChip(
-                        label: 'Done',
-                        count: history
-                            .where((b) => b.status == BookingStatus.completed)
-                            .length,
-                        color: const Color(0xFF22C55E),
-                        isDark: isDark,
-                      ),
-                    ],
-                  ),
-                ),
-                AppGaps.h16,
-              ] else
-                AppGaps.h8,
-
               // ─── Tab bar ──────────────────────────────────────────────
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: AppSpacing.custom16),
@@ -265,54 +229,6 @@ class _ArtisanOrdersPageState extends State<ArtisanOrdersPage>
 }
 
 // ── Private widgets ───────────────────────────────────────────────────────────
-
-class _StatChip extends StatelessWidget {
-  final String label;
-  final int count;
-  final Color color;
-  final bool isDark;
-
-  const _StatChip({
-    required this.label,
-    required this.count,
-    required this.color,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: isDark ? 0.15 : 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withValues(alpha: 0.25)),
-        ),
-        child: Column(
-          children: [
-            Text(
-              '$count',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: color.withValues(alpha: 0.8),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _TabLabel extends StatelessWidget {
   final String label;

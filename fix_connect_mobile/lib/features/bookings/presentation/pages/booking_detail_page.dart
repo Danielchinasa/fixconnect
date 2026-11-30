@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
@@ -5,6 +7,8 @@ import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
+import 'package:fix_connect_mobile/core/widgets/confirm_sheet.dart';
+import 'package:fix_connect_mobile/core/widgets/sheet_handle.dart';
 import 'package:fix_connect_mobile/features/bookings/data/datasources/booking_remote_datasource.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
@@ -33,6 +37,10 @@ class BookingDetailPage extends StatelessWidget {
         authState is AuthAuthenticated &&
         authState.user?.role == UserRole.artisan;
 
+    debugPrint(
+      '[BookingDetail] isArtisanView=$isArtisanView, status=${booking.status}, role=${(authState is AuthAuthenticated) ? authState.user?.role : 'N/A'}',
+    );
+
     // When artisan is viewing: the headline person is the customer.
     final headerName = isArtisanView
         ? (booking.customerName ?? 'Customer')
@@ -45,6 +53,18 @@ class BookingDetailPage extends StatelessWidget {
       ),
       child: Scaffold(
         backgroundColor: bgColor,
+        // ── Floating footer for pendingConfirmation (customer) ──────────
+        bottomNavigationBar:
+            !isArtisanView &&
+                booking.status == BookingStatus.pendingConfirmation
+            ? _PendingConfirmationFooter(
+                booking: booking,
+                primary: primary,
+                textColor: textColor,
+                bgColor: bgColor,
+                isArtisanView: isArtisanView,
+              )
+            : null,
         body: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
@@ -542,6 +562,8 @@ class _StatusTimeline extends StatelessWidget {
         return 2; // customer accepted quote
       case BookingStatus.inProgress:
         return 3; // artisan working
+      case BookingStatus.pendingConfirmation:
+        return 4; // artisan done, awaiting customer confirmation
       case BookingStatus.completed:
         return 4; // done
       case BookingStatus.declined:
@@ -655,6 +677,27 @@ class _ActionButtons extends StatelessWidget {
                 onTap: () => _confirmDecline(context),
               ),
             ],
+            if (booking.status == BookingStatus.inProgress) ...[
+              _FilledBtn(
+                label: 'Mark Job as Complete',
+                icon: Icons.check_circle_rounded,
+                color: AppColors.secondary,
+                onTap: () => Navigator.of(
+                  context,
+                ).pushNamed(AppRoutes.jobCompletion, arguments: booking),
+              ),
+              AppGaps.h10,
+              _ActionBtn(
+                label: 'Raise a Dispute',
+                icon: Icons.flag_rounded,
+                color: AppColors.error,
+                onTap: () => showDisputeSheet(
+                  context,
+                  booking: booking,
+                  isArtisanView: isArtisanView,
+                ),
+              ),
+            ],
           ],
 
           // ── Customer view ────────────────────────────────────────────
@@ -676,6 +719,16 @@ class _ActionButtons extends StatelessWidget {
             ],
             if (booking.status == BookingStatus.pending ||
                 booking.status == BookingStatus.confirmed) ...[
+              if (booking.status == BookingStatus.confirmed)
+                _FilledBtn(
+                  label: 'Pay ${booking.totalPrice} into Escrow',
+                  icon: Icons.shield_rounded,
+                  color: primary,
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pushNamed(AppRoutes.escrowPayment, arguments: booking),
+                ),
+              if (booking.status == BookingStatus.confirmed) AppGaps.h10,
               _ActionBtn(
                 label: 'Reschedule',
                 icon: Icons.edit_calendar_rounded,
@@ -732,25 +785,13 @@ class _ActionButtons extends StatelessWidget {
   }
 
   Future<void> _confirmDecline(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Decline Order?'),
-        content: const Text(
-          'This will notify the customer that you cannot take this job.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Decline'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmSheet(
+      context,
+      icon: Icons.close_rounded,
+      title: 'Decline Order?',
+      message: 'This will notify the customer that you cannot take this job.',
+      confirmLabel: 'Decline',
+      confirmColor: AppColors.error,
     );
     if (confirmed != true || !context.mounted) return;
     try {
@@ -769,29 +810,24 @@ class _ActionButtons extends StatelessWidget {
   }
 
   Future<void> _confirmAcceptQuote(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Accept Quote?'),
-        content: Text(
-          'You are agreeing to pay ${booking.totalPrice} for this job.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Not now'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Accept'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmSheet(
+      context,
+      icon: Icons.check_circle_rounded,
+      title: 'Accept Quote?',
+      message:
+          'You are agreeing to pay ${booking.totalPrice} for this job. '
+          "You'll be taken to the secure payment page next.",
+      confirmLabel: 'Accept & Pay',
+      confirmColor: AppColors.secondary,
     );
     if (confirmed != true || !context.mounted) return;
     try {
       await sl<BookingRemoteDataSource>().acceptQuote(bookingId: booking.id);
-      if (context.mounted) Navigator.of(context).pop();
+      if (context.mounted) {
+        Navigator.of(
+          context,
+        ).pushNamed(AppRoutes.escrowPayment, arguments: booking);
+      }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -802,6 +838,253 @@ class _ActionButtons extends StatelessWidget {
         );
       }
     }
+  }
+
+  Future<void> _confirmAndRelease(BuildContext context) async {
+    final confirmed = await showConfirmSheet(
+      context,
+      icon: Icons.verified_rounded,
+      title: 'Confirm & Release Payment?',
+      message:
+          'You are confirming that ${booking.artisanName.split(' ').first} '
+          'has completed the job to your satisfaction. '
+          'The escrow funds (${booking.totalPrice}) will be released to the artisan. '
+          'This action cannot be undone.',
+      confirmLabel: 'Yes, Release Funds',
+      confirmColor: AppColors.secondary,
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await sl<BookingRemoteDataSource>().confirmCompletion(
+        bookingId: booking.id,
+      );
+      if (!context.mounted) return;
+
+      // Show success sheet with review prompt
+      _showReleaseSuccessSheet(context);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
+
+  void _showReleaseSuccessSheet(BuildContext context) {
+    final textColor = Theme.of(context).brightness == Brightness.dark
+        ? AppColors.darkText
+        : AppColors.lightText;
+    final bgColor = Theme.of(context).brightness == Brightness.dark
+        ? AppColors.darkBackground
+        : AppColors.lightBackground;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: bgColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AppColors.secondary.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.secondary,
+                size: 32,
+              ),
+            ),
+            AppGaps.h16,
+            Text(
+              'Payment Released!',
+              style: AppTextStyles.header4Bold(color: textColor),
+            ),
+            AppGaps.h8,
+            Text(
+              '${booking.totalPrice} has been released to '
+              '${booking.artisanName.split(' ').first}. '
+              'Thank you for using FixConnect!',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMediumRegular(
+                color: textColor.withValues(alpha: 0.65),
+              ),
+            ),
+            const SizedBox(height: 28),
+            _FilledBtn(
+              label: 'Write a Review',
+              icon: Icons.star_rounded,
+              color: primary,
+              onTap: () {
+                Navigator.pop(context); // dismiss sheet
+                Navigator.of(
+                  context,
+                ).pushNamed(AppRoutes.writeReview, arguments: booking);
+              },
+            ),
+            AppGaps.h10,
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context); // dismiss sheet
+                Navigator.pop(context); // back to bookings list
+              },
+              child: Text(
+                'Maybe later',
+                style: AppTextStyles.bodyMediumMedium(
+                  color: textColor.withValues(alpha: 0.5),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Dispute sheet (shared between artisan and customer) ──────────────────────
+Future<void> showDisputeSheet(
+  BuildContext context, {
+  required BookingModel booking,
+  required bool isArtisanView,
+}) async {
+  // The sheet pops its own text — the StatefulWidget owns the controller.
+  final reason = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: context.isDark
+        ? AppColors.darkBackground
+        : AppColors.lightBackground,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => _DisputeSheetBody(isArtisanView: isArtisanView),
+  );
+
+  if (reason == null || !context.mounted) return;
+
+  try {
+    await sl<BookingRemoteDataSource>().raiseDispute(
+      bookingId: booking.id,
+      reason: reason,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Dispute submitted. Our team will review it.'),
+          backgroundColor: AppColors.secondary,
+        ),
+      );
+      Navigator.pop(context);
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+}
+
+class _DisputeSheetBody extends StatefulWidget {
+  final bool isArtisanView;
+  const _DisputeSheetBody({required this.isArtisanView});
+
+  @override
+  State<_DisputeSheetBody> createState() => _DisputeSheetBodyState();
+}
+
+class _DisputeSheetBodyState extends State<_DisputeSheetBody> {
+  late final TextEditingController _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          28,
+          24,
+          MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SheetHandle(),
+            const SizedBox(height: 20),
+            Text(
+              'Raise a Dispute',
+              style: AppTextStyles.header4Bold(color: context.textColor),
+            ),
+            AppGaps.h8,
+            Text(
+              widget.isArtisanView
+                  ? 'Describe the issue with this job (e.g. scope change, '
+                        'uncooperative customer). Our support team will review '
+                        'your case.'
+                  : 'Describe why you are not satisfied with the work. '
+                        'Our support team will review your case.',
+              style: AppTextStyles.bodySmallRegular(
+                color: context.textColor.withValues(alpha: 0.55),
+              ),
+            ),
+            AppGaps.h16,
+            TextField(
+              controller: _ctrl,
+              maxLines: 4,
+              maxLength: 500,
+              style: AppTextStyles.bodyMediumRegular(color: context.textColor),
+              decoration: InputDecoration(
+                hintText: 'Describe the issue...',
+                hintStyle: AppTextStyles.bodyMediumRegular(
+                  color: context.textColor.withValues(alpha: 0.35),
+                ),
+                filled: true,
+                fillColor: context.surfaceColor,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.all(16),
+              ),
+            ),
+            const SizedBox(height: 20),
+            _FilledBtn(
+              label: 'Submit Dispute',
+              icon: Icons.flag_rounded,
+              color: AppColors.error,
+              onTap: () => Navigator.pop(context, _ctrl.text),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -1105,6 +1388,178 @@ class _ActionBtn extends StatelessWidget {
             Text(label, style: AppTextStyles.bodyMediumSemibold(color: color)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ── Floating footer for pending confirmation ────────────────────────────────
+
+class _PendingConfirmationFooter extends StatelessWidget {
+  final BookingModel booking;
+  final Color primary, textColor, bgColor;
+  final bool isArtisanView;
+
+  const _PendingConfirmationFooter({
+    required this.booking,
+    required this.primary,
+    required this.textColor,
+    required this.bgColor,
+    required this.isArtisanView,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: bgColor,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // ── Countdown timer (prominent) ──────────────────────────
+              _AutoReleaseCountdown(
+                updatedAt: booking.updatedAt,
+                textColor: textColor,
+              ),
+              const SizedBox(height: 14),
+              // ── Confirm button ───────────────────────────────────────
+              _FilledBtn(
+                label: 'Confirm & Release Payment',
+                icon: Icons.verified_rounded,
+                color: AppColors.secondary,
+                onTap: () => _ActionButtons(
+                  booking: booking,
+                  primary: primary,
+                  textColor: textColor,
+                  isArtisanView: isArtisanView,
+                )._confirmAndRelease(context),
+              ),
+              const SizedBox(height: 10),
+              // ── Dispute button ───────────────────────────────────────
+              _ActionBtn(
+                label: 'Raise a Dispute',
+                icon: Icons.flag_rounded,
+                color: AppColors.error,
+                onTap: () => showDisputeSheet(
+                  context,
+                  booking: booking,
+                  isArtisanView: isArtisanView,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── 24-hour auto-release countdown ──────────────────────────────────────────
+
+class _AutoReleaseCountdown extends StatefulWidget {
+  final DateTime? updatedAt;
+  final Color textColor;
+
+  const _AutoReleaseCountdown({
+    required this.updatedAt,
+    required this.textColor,
+  });
+
+  @override
+  State<_AutoReleaseCountdown> createState() => _AutoReleaseCountdownState();
+}
+
+class _AutoReleaseCountdownState extends State<_AutoReleaseCountdown> {
+  late final DateTime _deadline;
+  Duration _remaining = Duration.zero;
+  StreamSubscription<void>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _deadline = (widget.updatedAt ?? DateTime.now()).add(
+      const Duration(hours: 24),
+    );
+    _updateRemaining();
+    // Tick every second
+    _sub = Stream<void>.periodic(const Duration(seconds: 1)).listen((_) {
+      if (!mounted) return;
+      _updateRemaining();
+    });
+  }
+
+  void _updateRemaining() {
+    final now = DateTime.now();
+    setState(() {
+      _remaining = _deadline.isAfter(now)
+          ? _deadline.difference(now)
+          : Duration.zero;
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  String _format(Duration d) {
+    final h = d.inHours.toString().padLeft(2, '0');
+    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$h:$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isExpired = _remaining == Duration.zero;
+    final urgentColor = _remaining.inHours < 2
+        ? AppColors.error
+        : widget.textColor.withValues(alpha: 0.55);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+      decoration: BoxDecoration(
+        color: (isExpired ? AppColors.error : urgentColor).withValues(
+          alpha: 0.06,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: (isExpired ? AppColors.error : urgentColor).withValues(
+            alpha: 0.2,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isExpired ? Icons.timer_off_rounded : Icons.timer_rounded,
+            size: 18,
+            color: urgentColor,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              isExpired
+                  ? 'Auto-release period has ended. Payment will be released automatically.'
+                  : 'Auto-release in ${_format(_remaining)}',
+              style: AppTextStyles.bodySmallMedium(color: urgentColor),
+            ),
+          ),
+        ],
       ),
     );
   }

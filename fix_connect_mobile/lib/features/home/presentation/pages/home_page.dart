@@ -6,6 +6,7 @@ import 'package:fix_connect_mobile/features/bookings/presentation/cubit/my_booki
 import 'package:fix_connect_mobile/features/bookings/presentation/pages/artisan_orders_page.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/pages/bookings_page.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/featured_artisans_cubit.dart';
+import 'package:fix_connect_mobile/features/home/presentation/cubit/my_artisan_profile_cubit.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/services_cubit.dart';
 import 'package:fix_connect_mobile/features/home/presentation/pages/home_tab.dart';
 import 'package:fix_connect_mobile/features/home/presentation/pages/services_all_page.dart';
@@ -75,14 +76,28 @@ class _HomePageState extends State<HomePage> {
               child: const BookingsPage(),
             ),
       const _PlaceholderTab(label: 'Messages', icon: Icons.chat_bubble_rounded),
-      MultiBlocProvider(
-        providers: [
-          BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
-          BlocProvider(create: (_) => sl<AddressCubit>()..load()),
-          BlocProvider(create: (_) => sl<ReviewsCubit>()..load()),
-        ],
-        child: const UserProfilePage(),
-      ),
+      isArtisan
+          ? MultiBlocProvider(
+              providers: [
+                BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
+                BlocProvider(create: (_) => sl<AddressCubit>()..load()),
+                BlocProvider(
+                  create: (_) => sl<MyArtisanProfileCubit>()..load(),
+                ),
+                // ReviewsCubit created without load(); artisan reviews are
+                // triggered once MyArtisanProfileCubit returns the profile ID.
+                BlocProvider(create: (_) => sl<ReviewsCubit>()),
+              ],
+              child: const UserProfilePage(),
+            )
+          : MultiBlocProvider(
+              providers: [
+                BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
+                BlocProvider(create: (_) => sl<AddressCubit>()..load()),
+                BlocProvider(create: (_) => sl<ReviewsCubit>()..load()),
+              ],
+              child: const UserProfilePage(),
+            ),
     ];
 
     return MultiBlocProvider(

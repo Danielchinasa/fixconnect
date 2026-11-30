@@ -1,8 +1,11 @@
 import 'package:fix_connect_mobile/core/network/api_client.dart';
+import 'package:fix_connect_mobile/features/home/data/models/review_model.dart';
 import 'package:fix_connect_mobile/features/profile/data/models/my_review.dart';
+import 'package:flutter/foundation.dart';
 
 abstract interface class ReviewsRemoteDataSource {
   Future<List<MyReview>> getMyReviews();
+  Future<List<ReviewModel>> getArtisanReviews(String artisanProfileId);
 }
 
 class ReviewsRemoteDataSourceImpl implements ReviewsRemoteDataSource {
@@ -10,30 +13,37 @@ class ReviewsRemoteDataSourceImpl implements ReviewsRemoteDataSource {
 
   final ApiClient _api;
 
-  @override
-  Future<List<MyReview>> getMyReviews() async {
-    final response = await _api.get<dynamic>('/reviews/my');
-    final body = response.data;
-
+  List<T> _parseList<T>(
+    dynamic body,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
+    List<dynamic> list = [];
     if (body is List) {
-      return body
-          .whereType<Map<String, dynamic>>()
-          .map(MyReview.fromJson)
-          .toList();
-    }
-
-    if (body is Map<String, dynamic>) {
-      final candidates = [body['data'], body['reviews'], body['items']];
-      for (final c in candidates) {
-        if (c is List) {
-          return c
-              .whereType<Map<String, dynamic>>()
-              .map(MyReview.fromJson)
-              .toList();
+      list = body;
+    } else if (body is Map<String, dynamic>) {
+      for (final key in ['data', 'reviews', 'items']) {
+        if (body[key] is List) {
+          list = body[key] as List;
+          break;
         }
       }
     }
+    return list.whereType<Map<String, dynamic>>().map(fromJson).toList();
+  }
 
-    return const <MyReview>[];
+  @override
+  Future<List<MyReview>> getMyReviews() async {
+    final response = await _api.get<dynamic>('/reviews/my');
+    return _parseList(response.data, MyReview.fromJson);
+  }
+
+  @override
+  Future<List<ReviewModel>> getArtisanReviews(String artisanProfileId) async {
+    final response = await _api.get<dynamic>(
+      '/reviews/artisan/$artisanProfileId',
+    );
+    // TODO: remove debug log
+    debugPrint('🔍 artisan reviews response: ${response.data}');
+    return _parseList(response.data, ReviewModel.fromJson);
   }
 }

@@ -32,6 +32,42 @@ abstract interface class BookingRemoteDataSource {
   /// Artisan declines an order.
   /// `PATCH /bookings/{id}/status` — body: `{ "status": "DECLINED" }`
   Future<void> declineOrder({required String bookingId});
+
+  /// Initiates an escrow payment for a confirmed booking.
+  /// `POST /payments/initiate/{bookingId}`
+  /// Returns the full payment response map (contains `paymentUrl`, `status`, etc.).
+  Future<Map<String, dynamic>> initiateEscrowPayment({
+    required String bookingId,
+    required String currency,
+  });
+
+  /// Checks the current payment status for a booking.
+  /// `GET /payments/booking/{bookingId}`
+  Future<Map<String, dynamic>> getPaymentStatus({required String bookingId});
+
+  /// Artisan marks a booking as complete with proof-of-work photos.
+  /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "PENDING_CONFIRMATION" }`
+  Future<void> markComplete({
+    required String bookingId,
+    required List<String> photoPaths,
+    String? note,
+  });
+
+  /// Customer confirms the job is done and releases escrow funds.
+  /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "RELEASED" }`
+  Future<void> confirmCompletion({required String bookingId});
+
+  /// Customer raises a dispute on a completed booking.
+  /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "DISPUTED" }`
+  Future<void> raiseDispute({required String bookingId, String? reason});
+
+  /// Customer submits a star rating and optional comment for a completed booking.
+  /// `POST /reviews` — body: `{ "bookingId", "rating", "comment" }`
+  Future<void> submitReview({
+    required String bookingId,
+    required int rating,
+    String? comment,
+  });
 }
 
 class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
@@ -124,6 +160,84 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     await _api.patch<dynamic>(
       '${ApiConstants.bookings}/$bookingId/status',
       data: {'status': 'DECLINED'},
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> initiateEscrowPayment({
+    required String bookingId,
+    required String currency,
+  }) async {
+    final response = await _api.post<dynamic>(
+      '${ApiConstants.payments}/initiate/$bookingId',
+      data: {
+        'currency': currency,
+        'gateway': 'FLUTTERWAVE',
+        'callbackUrl': 'fixconnect://payment/callback',
+      },
+    );
+    final data = response.data;
+    if (data is Map<String, dynamic>) return data;
+    return <String, dynamic>{};
+  }
+
+  @override
+  Future<Map<String, dynamic>> getPaymentStatus({
+    required String bookingId,
+  }) async {
+    final response = await _api.get<dynamic>(
+      '${ApiConstants.payments}/booking/$bookingId',
+    );
+    final data = response.data;
+    if (data is Map<String, dynamic>) return data;
+    return <String, dynamic>{};
+  }
+
+  @override
+  Future<void> markComplete({
+    required String bookingId,
+    required List<String> photoPaths,
+    String? note,
+  }) async {
+    await _api.patch<dynamic>(
+      '${ApiConstants.bookings}/$bookingId/status',
+      data: {'status': 'PENDING_CONFIRMATION'},
+    );
+  }
+
+  @override
+  Future<void> confirmCompletion({required String bookingId}) async {
+    await _api.patch<dynamic>(
+      '${ApiConstants.bookings}/$bookingId/status',
+      data: {'status': 'COMPLETED'},
+    );
+  }
+
+  @override
+  Future<void> raiseDispute({required String bookingId, String? reason}) async {
+    await _api.patch<dynamic>(
+      '${ApiConstants.bookings}/$bookingId/status',
+      data: {
+        'status': 'DISPUTED',
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
+  }
+
+  @override
+  Future<void> submitReview({
+    required String bookingId,
+    required int rating,
+    String? comment,
+  }) async {
+    await _api.post<dynamic>(
+      ApiConstants.reviews,
+      data: {
+        'bookingId': bookingId,
+        'rating': rating,
+        if (comment != null && comment.trim().isNotEmpty)
+          'comment': comment.trim(),
+      },
     );
   }
 }

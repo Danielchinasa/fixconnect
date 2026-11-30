@@ -43,6 +43,9 @@ class ApiConstants {
   // ── Bookings ────────────────────────────────────────────────────────────────
   static const bookings = '/bookings';
 
+  // ── Payments ────────────────────────────────────────────────────────────────
+  static const payments = '/payments';
+
   // ── Services ────────────────────────────────────────────────────────────────
   static const services = '/services';
   static const serviceCategories = '/service-categories';
@@ -54,6 +57,24 @@ class ApiConstants {
 
   // ── Notifications ───────────────────────────────────────────────────────────
   static const notifications = '/notifications';
+
+  // ── Reviews ─────────────────────────────────────────────────────────────────
+  static const reviews = '/reviews';
+
+  // ── URL helpers ─────────────────────────────────────────────────────────────
+
+  /// Resolves a server-returned path to an absolute URL.
+  ///
+  /// If [path] already starts with http/https it is returned unchanged.
+  /// If [path] is a relative server path (e.g. `/uploads/avatars/foo.jpg`),
+  /// the server origin (scheme + host + port, no /api/v1 prefix) is prepended.
+  /// Returns null when [path] is null or empty.
+  static String? resolveUrl(String? path) {
+    if (path == null || path.isEmpty) return null;
+    if (path.startsWith('http://') || path.startsWith('https://')) return path;
+    final origin = Uri.parse(baseUrl).origin;
+    return '$origin$path';
+  }
 }
 
 /// Thin wrapper so [ApiConstants] can read [Platform] without coupling the
