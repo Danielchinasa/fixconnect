@@ -1,4 +1,6 @@
+import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/app/router/route_names.dart';
+import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
@@ -30,8 +32,6 @@ class UserProfilePage extends StatefulWidget {
 }
 
 class _UserProfilePageState extends State<UserProfilePage> {
-  bool _notificationsEnabled = true;
-
   @override
   void initState() {
     super.initState();
@@ -109,9 +109,12 @@ class _UserProfilePageState extends State<UserProfilePage> {
     final primary = context.primary;
 
     final isArtisan =
-        (context.read<AuthCubit>().state is AuthAuthenticated) &&
-        (context.read<AuthCubit>().state as AuthAuthenticated).user?.role ==
-            UserRole.artisan;
+        AppConfig.isArtisan ||
+        ((context.read<AuthCubit>().state is AuthAuthenticated) &&
+            (context.read<AuthCubit>().state as AuthAuthenticated)
+                    .user
+                    ?.role ==
+                UserRole.artisan);
 
     // Keep AuthCubit in sync when ProfileCubit fetches fresh data.
     // For artisans also listen to MyArtisanProfileCubit so we can load
@@ -180,6 +183,55 @@ class _UserProfilePageState extends State<UserProfilePage> {
                   const SliverToBoxAdapter(child: ProfileStatsRow()),
                   SliverToBoxAdapter(child: AppGaps.h24),
 
+                  // ── Work section (Artisan only) ───────────────────────────────
+                  if (isArtisan) ...[
+                    SliverToBoxAdapter(
+                      child: SectionHeader(
+                        title: 'Work',
+                        textColor: textColor,
+                        primary: primary,
+                      ),
+                    ),
+                    SliverToBoxAdapter(child: AppGaps.h8),
+                    SliverToBoxAdapter(
+                      child: ProfileMenuSection(
+                        items: [
+                          ProfileMenuItem(
+                            icon: Icons.handyman_outlined,
+                            label: 'My Work Profile',
+                            subtitle: 'Manage your skills & availability',
+                            onTap: () => _push(AppRoutes.myArtisanProfile),
+                          ),
+                          ProfileMenuItem(
+                            icon: Icons.verified_user_outlined,
+                            label: 'Verify My ID',
+                            subtitle: 'Upload ID card to get verified badge',
+                            onTap: () => _push(AppRoutes.artisanVerification),
+                          ),
+                          BlocBuilder<ReviewsCubit, ReviewsState>(
+                            builder: (context, reviewsState) {
+                              final count = switch (reviewsState) {
+                                ReviewsLoaded(:final artisanReviews) =>
+                                  artisanReviews.length,
+                                _ => 0,
+                              };
+                              final subtitle = count == 1
+                                  ? '1 review'
+                                  : '$count reviews';
+                              return ProfileMenuItem(
+                                icon: Icons.star_outline_rounded,
+                                label: 'Customer Reviews',
+                                subtitle: subtitle,
+                                onTap: _pushMyReviews,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    SliverToBoxAdapter(child: AppGaps.h24),
+                  ],
+
                   // ── Account ──────────────────────────────────────────────────
                   SliverToBoxAdapter(
                     child: SectionHeader(
@@ -197,100 +249,45 @@ class _UserProfilePageState extends State<UserProfilePage> {
                           label: 'Personal Information',
                           subtitle: user?.phone.isNotEmpty == true
                               ? user!.phone
-                              : '',
+                              : null,
                           onTap: () => _push(AppRoutes.personalInformation),
                         ),
-                        BlocBuilder<AddressCubit, AddressState>(
-                          builder: (context, addrState) {
-                            final count = addrState is AddressLoaded
-                                ? addrState.addresses.length
-                                : 0;
-                            final subtitle = count == 1
-                                ? '1 address'
-                                : '$count addresses';
-                            return ProfileMenuItem(
-                              icon: Icons.location_on_outlined,
-                              label: 'Saved Addresses',
-                              subtitle: subtitle,
-                              onTap: _pushSavedAddresses,
-                            );
-                          },
-                        ),
-                        // TODO: Payment Methods — coming soon
-                        ProfileMenuToggle(
-                          icon: Icons.notifications_outlined,
-                          label: 'Push Notifications',
-                          value: _notificationsEnabled,
-                          onChanged: (v) =>
-                              setState(() => _notificationsEnabled = v),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SliverToBoxAdapter(child: AppGaps.h24),
-
-                  // ── Artisan section (only when role == artisan) ──────────────
-                  if (user?.role == UserRole.artisan) ...[
-                    SliverToBoxAdapter(
-                      child: SectionHeader(
-                        title: 'Artisan',
-                        textColor: textColor,
-                        primary: primary,
-                      ),
-                    ),
-                    SliverToBoxAdapter(child: AppGaps.h8),
-                    SliverToBoxAdapter(
-                      child: ProfileMenuSection(
-                        items: [
-                          ProfileMenuItem(
-                            icon: Icons.handyman_outlined,
-                            label: 'My Artisan Profile',
-                            subtitle: 'Manage your services & availability',
-                            onTap: () => _push(AppRoutes.myArtisanProfile),
+                        if (!isArtisan) ...[
+                          BlocBuilder<AddressCubit, AddressState>(
+                            builder: (context, addrState) {
+                              final count = addrState is AddressLoaded
+                                  ? addrState.addresses.length
+                                  : 0;
+                              final subtitle = count == 1
+                                  ? '1 address'
+                                  : '$count addresses';
+                              return ProfileMenuItem(
+                                icon: Icons.location_on_outlined,
+                                label: 'Saved Addresses',
+                                subtitle: subtitle,
+                                onTap: _pushSavedAddresses,
+                              );
+                            },
+                          ),
+                          BlocBuilder<ReviewsCubit, ReviewsState>(
+                            builder: (context, reviewsState) {
+                              final count = switch (reviewsState) {
+                                ReviewsLoaded(:final reviews) =>
+                                  reviews.length,
+                                _ => 0,
+                              };
+                              final subtitle = count == 1
+                                  ? '1 review'
+                                  : '$count reviews';
+                              return ProfileMenuItem(
+                                icon: Icons.star_outline_rounded,
+                                label: 'My Reviews',
+                                subtitle: subtitle,
+                                onTap: _pushMyReviews,
+                              );
+                            },
                           ),
                         ],
-                      ),
-                    ),
-                    SliverToBoxAdapter(child: AppGaps.h24),
-                  ],
-
-                  // ── Activity ─────────────────────────────────────────────────
-                  SliverToBoxAdapter(
-                    child: SectionHeader(
-                      title: 'Activity',
-                      textColor: textColor,
-                      primary: primary,
-                    ),
-                  ),
-                  SliverToBoxAdapter(child: AppGaps.h8),
-                  SliverToBoxAdapter(
-                    child: ProfileMenuSection(
-                      items: [
-                        // Removed 'My Bookings' and 'Saved Artisans' as requested
-                        BlocBuilder<ReviewsCubit, ReviewsState>(
-                          builder: (context, reviewsState) {
-                            final isArtisan = user?.role == UserRole.artisan;
-                            final count = switch (reviewsState) {
-                              ReviewsLoaded(
-                                :final artisanReviews,
-                                :final reviews,
-                              ) =>
-                                isArtisan
-                                    ? artisanReviews.length
-                                    : reviews.length,
-                              _ => 0,
-                            };
-                            final subtitle = count == 1
-                                ? '1 review'
-                                : '$count reviews';
-                            return ProfileMenuItem(
-                              icon: Icons.star_outline_rounded,
-                              label: 'My Reviews',
-                              subtitle: subtitle,
-                              onTap: _pushMyReviews,
-                            );
-                          },
-                        ),
                       ],
                     ),
                   ),
@@ -310,12 +307,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       items: [
                         ProfileMenuItem(
                           icon: Icons.help_outline_rounded,
-                          label: 'Help & FAQ',
-                          onTap: () => _push(AppRoutes.helpSupport),
-                        ),
-                        ProfileMenuItem(
-                          icon: Icons.chat_bubble_outline_rounded,
-                          label: 'Contact Support',
+                          label: 'Help & Support',
                           onTap: () => _push(AppRoutes.helpSupport),
                         ),
                         ProfileMenuItem(
@@ -365,7 +357,11 @@ class _AppBarIcon extends StatelessWidget {
           color: context.surfaceColor,
           shape: BoxShape.circle,
         ),
-        child: Icon(icon, size: 20, color: context.primary),
+        child: Icon(
+          icon,
+          size: 20,
+          color: context.isDark ? AppColors.sand : context.primary,
+        ),
       ),
     );
   }

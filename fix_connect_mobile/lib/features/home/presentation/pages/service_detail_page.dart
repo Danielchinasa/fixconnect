@@ -43,7 +43,7 @@ class _ServiceDetailView extends StatelessWidget {
             slivers: [
               SliverAppBar(
                 pinned: true,
-                expandedHeight: 280,
+                expandedHeight: 260,
                 backgroundColor: primary,
                 elevation: 0,
                 scrolledUnderElevation: 0,
@@ -51,10 +51,7 @@ class _ServiceDetailView extends StatelessWidget {
                 leading: const ServiceBackButton(),
                 flexibleSpace: FlexibleSpaceBar(
                   collapseMode: CollapseMode.parallax,
-                  background: Hero(
-                    tag: 'service_card_${service.id}',
-                    child: ServiceHeroHeader(service: service),
-                  ),
+                  background: ServiceHeroHeader(service: service),
                 ),
               ),
               SliverToBoxAdapter(

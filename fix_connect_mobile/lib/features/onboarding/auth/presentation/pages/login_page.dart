@@ -2,6 +2,7 @@ import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/login_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
@@ -67,6 +68,35 @@ class _LoginPageState extends State<LoginPage> {
     return BlocListener<LoginBloc, LoginState>(
       listener: (context, state) {
         if (state is LoginSuccess) {
+          final role = state.user.role;
+          if (AppConfig.isArtisan && role != UserRole.artisan) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: const Text(
+                    'This is a Customer account. Please sign in with a Worker account.',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+              );
+            return;
+          }
+          if (AppConfig.isCustomer && role == UserRole.artisan) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: const Text(
+                    'This is a Worker account. Please use the FixConnect Pro app.',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+              );
+            return;
+          }
           context.read<AuthCubit>().logIn(state.user);
         } else if (state is LoginFailure) {
           ScaffoldMessenger.of(context)

@@ -5,6 +5,7 @@ import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/my_bookings_cubit.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/widgets/booking_actions_sheets.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/widgets/booking_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -98,12 +99,23 @@ class _BookingsPageState extends State<BookingsPage>
                   AppSpacing.custom16,
                   AppSpacing.custom8,
                 ),
-                child: Text(
-                  'My Bookings',
-                  style: theme.textTheme.displayMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: primary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'My Bookings',
+                      style: theme.textTheme.displayMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? AppColors.sand : primary,
+                      ),
+                    ),
+                    Text(
+                      'Track your requests, prices, and jobs',
+                      style: AppTextStyles.bodySmallRegular(
+                        color: textColor.withValues(alpha: 0.55),
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
@@ -130,7 +142,7 @@ class _BookingsPageState extends State<BookingsPage>
                     labelStyle: AppTextStyles.bodySmallSemibold(),
                     unselectedLabelStyle: AppTextStyles.bodySmallRegular(),
                     tabs: [
-                      _TabLabel(label: 'Upcoming', count: upcoming.length),
+                      _TabLabel(label: 'Active', count: upcoming.length),
                       _TabLabel(label: 'Done', count: completed.length),
                       _TabLabel(label: 'Cancelled', count: cancelled.length),
                     ],
@@ -276,17 +288,35 @@ class _BookingList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.read<MyBookingsCubit>();
+
     if (bookings.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      return RefreshIndicator(
+        color: primary,
+        onRefresh: () => cubit.load(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            Icon(emptyIcon, size: 56, color: primary.withValues(alpha: 0.3)),
-            AppGaps.h16,
-            Text(
-              emptyMessage,
-              style: AppTextStyles.bodyMediumRegular(
-                color: textColor.withValues(alpha: 0.5),
+            SizedBox(
+              height: MediaQuery.of(context).size.height * 0.5,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      emptyIcon,
+                      size: 56,
+                      color: primary.withValues(alpha: 0.3),
+                    ),
+                    AppGaps.h16,
+                    Text(
+                      emptyMessage,
+                      style: AppTextStyles.bodyMediumRegular(
+                        color: textColor.withValues(alpha: 0.5),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -294,23 +324,40 @@ class _BookingList extends StatelessWidget {
       );
     }
 
-    return ListView.separated(
-      // Extra bottom padding = nav bar (~60) + system home indicator
-      padding: EdgeInsets.only(
-        top: 4,
-        bottom: MediaQuery.of(context).padding.bottom + 72,
-      ),
-      physics: const BouncingScrollPhysics(),
-      itemCount: bookings.length,
-      separatorBuilder: (_, __) => SizedBox(height: AppSpacing.custom4),
-      itemBuilder: (context, index) => BookingCard(
-        booking: bookings[index],
-        textColor: textColor,
-        surfaceColor: surfaceColor,
-        isDark: isDark,
-        onTap: () => Navigator.of(
-          context,
-        ).pushNamed(AppRoutes.bookingDetail, arguments: bookings[index]),
+    return RefreshIndicator(
+      color: primary,
+      onRefresh: () => cubit.load(),
+      child: ListView.separated(
+        // Extra bottom padding = nav bar (~60) + system home indicator
+        padding: EdgeInsets.only(
+          top: 4,
+          bottom: MediaQuery.of(context).padding.bottom + 72,
+        ),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        itemCount: bookings.length,
+        separatorBuilder: (_, __) => SizedBox(height: AppSpacing.custom4),
+        itemBuilder: (context, index) {
+          final b = bookings[index];
+          return BookingCard(
+            booking: b,
+            textColor: textColor,
+            surfaceColor: surfaceColor,
+            isDark: isDark,
+            onTap: () => Navigator.of(
+              context,
+            ).pushNamed(AppRoutes.bookingDetail, arguments: b),
+            onCancel: () async {
+              final ok = await showCancelBookingSheet(context, b);
+              if (ok && context.mounted) cubit.load();
+            },
+            onReport: () async {
+              final ok = await showReportArtisanSheet(context, b);
+              if (ok && context.mounted) cubit.load();
+            },
+          );
+        },
       ),
     );
   }

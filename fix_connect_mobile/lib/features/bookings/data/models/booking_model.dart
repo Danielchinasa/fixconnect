@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/core/constants/api_constants.dart';
 import 'package:flutter/material.dart';
 
 // 📚 CONCEPT: Enums are great for representing a fixed set of states.
@@ -33,21 +34,21 @@ extension BookingStatusExtension on BookingStatus {
   String get label {
     switch (this) {
       case BookingStatus.pending:
-        return 'Pending';
+        return 'Waiting for Price';
       case BookingStatus.quoteSent:
-        return 'Quote Sent';
+        return 'Price Ready';
       case BookingStatus.declined:
         return 'Declined';
       case BookingStatus.confirmed:
-        return 'Confirmed';
+        return 'Ready to Pay';
       case BookingStatus.cancelled:
         return 'Cancelled';
       case BookingStatus.inProgress:
-        return 'In Progress';
+        return 'Work in Progress';
       case BookingStatus.pendingConfirmation:
-        return 'Pending Confirmation';
+        return 'Confirm Job Done';
       case BookingStatus.completed:
-        return 'Completed';
+        return 'Done';
     }
   }
 
@@ -145,6 +146,10 @@ class BookingModel {
   final BookingStatus status;
   final String? notes; // nullable — notes are optional
   final DateTime? updatedAt; // used for 24h auto-release countdown
+  final List<String> imageUrls;
+  final List<String> proofImageUrls;
+  final String? completionNote;
+  final String? statusReason;
 
   const BookingModel({
     required this.id,
@@ -165,6 +170,10 @@ class BookingModel {
     required this.status,
     this.notes,
     this.updatedAt,
+    this.imageUrls = const [],
+    this.proofImageUrls = const [],
+    this.completionNote,
+    this.statusReason,
   });
 
   factory BookingModel.fromJson(Map<String, dynamic> json) {
@@ -243,7 +252,20 @@ class BookingModel {
       status: status,
       notes: json['notes'] as String?,
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
+      imageUrls: _parseUrls(json['imageUrls']),
+      proofImageUrls: _parseUrls(json['proofImageUrls']),
+      completionNote: json['completionNote'] as String?,
+      statusReason: json['statusReason'] as String?,
     );
+  }
+
+  static List<String> _parseUrls(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<String>()
+        .map(ApiConstants.resolveUrl)
+        .whereType<String>()
+        .toList();
   }
 
   static String _formatPrice(dynamic raw) {

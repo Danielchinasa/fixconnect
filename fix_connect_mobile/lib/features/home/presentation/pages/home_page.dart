@@ -1,12 +1,11 @@
 import 'package:fix_connect_mobile/app/app_config.dart';
-import 'package:fix_connect_mobile/app/theme/app_colors.dart';
-import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/widgets/guest_auth_prompt.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/artisan_orders_cubit.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/my_bookings_cubit.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/pages/artisan_orders_page.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/pages/bookings_page.dart';
+import 'package:fix_connect_mobile/features/earnings/presentation/pages/artisan_earnings_page.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/featured_artisans_cubit.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/my_artisan_profile_cubit.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/services_cubit.dart';
@@ -65,10 +64,7 @@ class _HomePageState extends State<HomePage> {
     final tabs = isArtisan
         ? <Widget>[
             const ArtisanOrdersPage(),
-            const _PlaceholderTab(
-              label: 'Messages',
-              icon: Icons.chat_bubble_rounded,
-            ),
+            const ArtisanEarningsPage(),
             MultiBlocProvider(
               providers: [
                 BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
@@ -95,18 +91,6 @@ class _HomePageState extends State<HomePage> {
               const BookingsPage(),
             if (!isAuthenticated)
               const GuestPromptView(
-                icon: Icons.chat_bubble_outline_rounded,
-                title: 'Your Messages',
-                message:
-                    'Sign in or create a free account to chat with artisans.',
-              )
-            else
-              const _PlaceholderTab(
-                label: 'Messages',
-                icon: Icons.chat_bubble_rounded,
-              ),
-            if (!isAuthenticated)
-              const GuestPromptView(
                 icon: Icons.person_outline_rounded,
                 title: 'Your Profile',
                 message:
@@ -127,64 +111,31 @@ class _HomePageState extends State<HomePage> {
 
     final safeIndex = _currentNavIndex.clamp(0, tabs.length - 1);
 
-    return MultiBlocProvider(
-      providers: [
-        if (!isArtisan) ...[
-          BlocProvider(create: (_) => sl<ServicesCubit>()..load()),
-          BlocProvider(create: (_) => sl<FeaturedArtisansCubit>()..load()),
-        ],
-        if (isAuthenticated && isArtisan)
-          BlocProvider(create: (_) => sl<ArtisanOrdersCubit>()..load()),
-        if (isAuthenticated && !isArtisan)
-          BlocProvider(create: (_) => sl<MyBookingsCubit>()..load()),
+    final providers = [
+      if (!isArtisan) ...[
+        BlocProvider(create: (_) => sl<ServicesCubit>()..load()),
+        BlocProvider(create: (_) => sl<FeaturedArtisansCubit>()..load()),
       ],
-      child: Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        body: IndexedStack(index: safeIndex, children: tabs),
-        bottomNavigationBar: HomeBottomNav(
-          currentIndex: safeIndex,
-          onTap: (i) => setState(() => _currentNavIndex = i),
-          primary: primary,
-          isDark: isDark,
-          isArtisanMode: isArtisan,
-        ),
+      if (isAuthenticated && isArtisan)
+        BlocProvider(create: (_) => sl<ArtisanOrdersCubit>()..load()),
+      if (isAuthenticated && !isArtisan)
+        BlocProvider(create: (_) => sl<MyBookingsCubit>()..load()),
+    ];
+
+    final scaffold = Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: IndexedStack(index: safeIndex, children: tabs),
+      bottomNavigationBar: HomeBottomNav(
+        currentIndex: safeIndex,
+        onTap: (i) => setState(() => _currentNavIndex = i),
+        primary: primary,
+        isDark: isDark,
+        isArtisanMode: isArtisan,
       ),
     );
-  }
-}
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Temporary placeholder shown for tabs not yet built.
-// Replaced feature-by-feature with the real implementation.
-// ─────────────────────────────────────────────────────────────────────────────
-class _PlaceholderTab extends StatelessWidget {
-  final String label;
-  final IconData icon;
+    if (providers.isEmpty) return scaffold;
 
-  const _PlaceholderTab({required this.label, required this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
-    final textColor = isDark ? AppColors.darkText : AppColors.lightText;
-
-    return SafeArea(
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: primary.withValues(alpha: 0.25)),
-            const SizedBox(height: 16),
-            Text(
-              '$label — Coming Soon',
-              style: AppTextStyles.bodyLargeSemibold(
-                color: textColor.withValues(alpha: 0.4),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return MultiBlocProvider(providers: providers, child: scaffold);
   }
 }

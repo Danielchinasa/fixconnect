@@ -48,7 +48,7 @@ abstract interface class BookingRemoteDataSource {
   Future<Map<String, dynamic>> getPaymentStatus({required String bookingId});
 
   /// Artisan marks a booking as complete with proof-of-work photos.
-  /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "PENDING_CONFIRMATION" }`
+  /// `POST /bookings/{bookingId}/complete` (multipart/form-data)
   Future<void> markComplete({
     required String bookingId,
     required List<String> photoPaths,
@@ -58,6 +58,10 @@ abstract interface class BookingRemoteDataSource {
   /// Customer confirms the job is done and releases escrow funds.
   /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "RELEASED" }`
   Future<void> confirmCompletion({required String bookingId});
+
+  /// Customer cancels a booking.
+  /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "CANCELLED" }`
+  Future<void> cancelBooking({required String bookingId, String? reason});
 
   /// Customer raises a dispute on a completed booking.
   /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "DISPUTED" }`
@@ -213,9 +217,16 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     required List<String> photoPaths,
     String? note,
   }) async {
-    await _api.patch<dynamic>(
-      '${ApiConstants.bookings}/$bookingId/status',
-      data: {'status': 'PENDING_CONFIRMATION'},
+    final files = await Future.wait(
+      photoPaths.map((p) => MultipartFile.fromFile(p)),
+    );
+    final formData = FormData.fromMap({
+      if (files.isNotEmpty) 'images': files,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+    await _api.post<dynamic>(
+      '${ApiConstants.bookings}/$bookingId/complete',
+      data: formData,
     );
   }
 
@@ -224,6 +235,20 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     await _api.patch<dynamic>(
       '${ApiConstants.bookings}/$bookingId/status',
       data: {'status': 'COMPLETED'},
+    );
+  }
+
+  @override
+  Future<void> cancelBooking({
+    required String bookingId,
+    String? reason,
+  }) async {
+    await _api.patch<dynamic>(
+      '${ApiConstants.bookings}/$bookingId/status',
+      data: {
+        'status': 'CANCELLED',
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
     );
   }
 

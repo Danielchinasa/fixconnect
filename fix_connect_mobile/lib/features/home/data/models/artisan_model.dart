@@ -24,6 +24,9 @@ class ArtisanModel {
   final Map<String, String?> weeklySchedule;
   final List<ServiceCategoryModel> categories;
   final String phone;
+  final String? kycStatus;
+  final String? kycIdType;
+  final String? kycRejectionReason;
 
   const ArtisanModel({
     required this.id,
@@ -43,6 +46,9 @@ class ArtisanModel {
     this.weeklySchedule = const {},
     this.categories = const [],
     this.phone = '',
+    this.kycStatus,
+    this.kycIdType,
+    this.kycRejectionReason,
   });
 
   // ── Computed UI helpers (no API field needed) ───────────────────────────────
@@ -88,6 +94,8 @@ class ArtisanModel {
       formattedPrice = rawPrice?.toString() ?? '';
     }
 
+    final kyc = json['kyc'] as Map<String, dynamic>?;
+
     return ArtisanModel(
       id: json['id'] as String,
       name: fullName.isEmpty ? 'Unknown' : fullName,
@@ -106,6 +114,9 @@ class ArtisanModel {
       responseTime: json['responseTime'] as String? ?? 'Within 24 hours',
       weeklySchedule: _parseWeeklySchedule(json['weeklySchedule']),
       categories: _parseCategories(json['categories']),
+      kycStatus: kyc?['status'] as String?,
+      kycIdType: kyc?['idType'] as String?,
+      kycRejectionReason: kyc?['rejectionReason'] as String?,
     );
   }
 

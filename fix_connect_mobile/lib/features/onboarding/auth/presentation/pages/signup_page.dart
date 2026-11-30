@@ -1,14 +1,17 @@
 import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/app/router/route_names.dart';
+import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
-import 'package:fix_connect_mobile/core/utils/assets_helper.dart';
+import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
+import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/core/widgets/input_primary.dart';
-import 'package:fix_connect_mobile/core/widgets/social_icon_button.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/models/otp_args.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/signup_bloc.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -20,70 +23,95 @@ class SignupPage extends StatefulWidget {
 }
 
 class _SignupPageState extends State<SignupPage> {
-  final TextEditingController _textEditingControllerFirstname =
-      TextEditingController();
-  final TextEditingController _textEditingControllerLastname =
-      TextEditingController();
-  final TextEditingController _textEditingControllerEmail =
-      TextEditingController();
-  final TextEditingController _textEditingControllerPhone =
-      TextEditingController();
-  final TextEditingController _textEditingControllerPassword =
-      TextEditingController();
-  final FocusNode _focusNodeFirstname = FocusNode();
-  final FocusNode _focusNodeLastname = FocusNode();
-  final FocusNode _focusNodeEmail = FocusNode();
-  final FocusNode _focusNodePhone = FocusNode();
-  final FocusNode _focusNodePassword = FocusNode();
+  final _firstNameCtrl = TextEditingController();
+  final _lastNameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  final _confirmPasswordCtrl = TextEditingController();
+
+  final _firstNameFocus = FocusNode();
+  final _lastNameFocus = FocusNode();
+  final _emailFocus = FocusNode();
+  final _phoneFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  final _confirmPasswordFocus = FocusNode();
 
   bool _passwordObscured = true;
+  bool _confirmPasswordObscured = true;
   final String _selectedRole = AppConfig.defaultRole;
 
+  bool get _passwordsMatch => _confirmPasswordCtrl.text == _passwordCtrl.text;
+
   bool get _canSignUp =>
-      _textEditingControllerFirstname.text.trim().isNotEmpty &&
-      _textEditingControllerLastname.text.trim().isNotEmpty &&
-      _textEditingControllerEmail.text.trim().isNotEmpty &&
-      _textEditingControllerPhone.text.trim().isNotEmpty &&
-      _textEditingControllerPassword.text.isNotEmpty;
+      _firstNameCtrl.text.trim().isNotEmpty &&
+      _lastNameCtrl.text.trim().isNotEmpty &&
+      _emailCtrl.text.trim().isNotEmpty &&
+      _phoneCtrl.text.trim().isNotEmpty &&
+      _passwordCtrl.text.length >= 6 &&
+      _passwordsMatch;
 
   @override
   void initState() {
     super.initState();
-    _textEditingControllerFirstname.addListener(() => setState(() {}));
-    _textEditingControllerLastname.addListener(() => setState(() {}));
-    _textEditingControllerEmail.addListener(() => setState(() {}));
-    _textEditingControllerPhone.addListener(() => setState(() {}));
-    _textEditingControllerPassword.addListener(() => setState(() {}));
+    _firstNameCtrl.addListener(_onChanged);
+    _lastNameCtrl.addListener(_onChanged);
+    _emailCtrl.addListener(_onChanged);
+    _phoneCtrl.addListener(_onChanged);
+    _passwordCtrl.addListener(_onChanged);
+    _confirmPasswordCtrl.addListener(_onChanged);
   }
 
+  void _onChanged() => setState(() {});
+
   void _togglePasswordObscured() {
-    setState(() {
-      _passwordObscured = !_passwordObscured;
-    });
+    setState(() => _passwordObscured = !_passwordObscured);
+  }
+
+  void _toggleConfirmPasswordObscured() {
+    setState(() => _confirmPasswordObscured = !_confirmPasswordObscured);
   }
 
   @override
   void dispose() {
-    _textEditingControllerPassword.dispose();
-    _textEditingControllerPhone.dispose();
-    _textEditingControllerEmail.dispose();
-    _textEditingControllerLastname.dispose();
-    _textEditingControllerFirstname.dispose();
-    _focusNodeEmail.dispose();
-    _focusNodePhone.dispose();
-    _focusNodeLastname.dispose();
-    _focusNodeFirstname.dispose();
-    _focusNodePassword.dispose();
+    _firstNameCtrl.dispose();
+    _lastNameCtrl.dispose();
+    _emailCtrl.dispose();
+    _phoneCtrl.dispose();
+    _passwordCtrl.dispose();
+    _confirmPasswordCtrl.dispose();
+    _firstNameFocus.dispose();
+    _lastNameFocus.dispose();
+    _emailFocus.dispose();
+    _phoneFocus.dispose();
+    _passwordFocus.dispose();
+    _confirmPasswordFocus.dispose();
     super.dispose();
   }
 
-  void goBackToLogin() {
+  void _goBackToLogin() {
     Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+  }
+
+  void _submit() {
+    context.read<SignupBloc>().add(
+      SignupSubmitted(
+        firstName: _firstNameCtrl.text.trim(),
+        lastName: _lastNameCtrl.text.trim(),
+        email: _emailCtrl.text.trim(),
+        phone: _phoneCtrl.text.trim(),
+        password: _passwordCtrl.text,
+        role: _selectedRole,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).primaryColor;
+    final isDark = context.isDark;
+    final textColor = context.textColor;
+    final primary = context.primary;
+    final accent = isDark ? AppColors.sand : primary;
     final scheme = Theme.of(context).colorScheme;
 
     return BlocListener<SignupBloc, SignupState>(
@@ -121,6 +149,7 @@ class _SignupPageState extends State<SignupPage> {
               children: [
                 Expanded(
                   child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.only(
                       top: AppSpacing.custom24,
                       bottom: AppSpacing.custom16,
@@ -128,84 +157,115 @@ class _SignupPageState extends State<SignupPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        /// Header
+                        // ── Brand Badge & Header ────────────────────────────
+                        Row(
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: AppColors.cyprus,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Icon(
+                                AppConfig.isArtisan
+                                    ? Icons.construction_rounded
+                                    : Icons.home_repair_service_rounded,
+                                color: AppColors.sand,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppConfig.appName,
+                                  style: AppTextStyles.bodySmallBold(
+                                    color: accent,
+                                  ),
+                                ),
+                                Text(
+                                  AppConfig.isArtisan
+                                      ? 'Create Worker Account'
+                                      : 'Create Free Account',
+                                  style: AppTextStyles.header4Bold(
+                                    color: textColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        AppGaps.h8,
                         Text(
                           AppConfig.isArtisan
-                              ? 'Create Worker Account'
-                              : 'Create Account',
-                          style: Theme.of(context).textTheme.displayLarge,
+                              ? 'Sign up in 1 minute to start getting job requests near you.'
+                              : 'Sign up in 1 minute to book trusted workers safely.',
+                          style: AppTextStyles.bodyMediumRegular(
+                            color: textColor.withValues(alpha: 0.65),
+                          ),
                         ),
-                        AppGaps.h4,
-                        Text(
-                          AppConfig.isArtisan
-                              ? 'Sign up to receive job requests in your area.'
-                              : 'Create a free account to book trusted workers.',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-
                         AppGaps.h24,
 
-                        /// Name row
+                        // ── Name Row ────────────────────────────────────────
                         Row(
                           children: [
                             Expanded(
                               child: InputPrimary(
-                                focusNode: _focusNodeFirstname,
-                                controller: _textEditingControllerFirstname,
+                                focusNode: _firstNameFocus,
+                                controller: _firstNameCtrl,
                                 autofocus: true,
                                 label: 'First name',
                               ),
                             ),
-                            SizedBox(width: AppSpacing.custom16),
+                            SizedBox(width: AppSpacing.custom12),
                             Expanded(
                               child: InputPrimary(
-                                focusNode: _focusNodeLastname,
-                                controller: _textEditingControllerLastname,
+                                focusNode: _lastNameFocus,
+                                controller: _lastNameCtrl,
                                 label: 'Last name',
                               ),
                             ),
                           ],
                         ),
-
                         AppGaps.h10,
 
-                        /// Email
+                        // ── Phone Number ────────────────────────────────────
                         InputPrimary(
-                          focusNode: _focusNodeEmail,
-                          controller: _textEditingControllerEmail,
-                          label: 'Email',
-                          keyboardType: TextInputType.emailAddress,
-                          prefixIcon: Icon(
-                            Icons.mail_outline_rounded,
-                            color: scheme.primary,
-                          ),
-                        ),
-
-                        AppGaps.h10,
-
-                        /// Phone
-                        InputPrimary(
-                          focusNode: _focusNodePhone,
-                          controller: _textEditingControllerPhone,
-                          label: 'Phone number',
+                          focusNode: _phoneFocus,
+                          controller: _phoneCtrl,
+                          label: 'Phone number (e.g. 08012345678)',
                           keyboardType: TextInputType.phone,
                           prefixIcon: Icon(
                             Icons.phone_outlined,
-                            color: scheme.primary,
+                            color: accent,
                           ),
                         ),
-
                         AppGaps.h10,
 
-                        /// Password
+                        // ── Email ───────────────────────────────────────────
+                        InputPrimary(
+                          focusNode: _emailFocus,
+                          controller: _emailCtrl,
+                          label: 'Email address',
+                          keyboardType: TextInputType.emailAddress,
+                          prefixIcon: Icon(
+                            Icons.mail_outline_rounded,
+                            color: accent,
+                          ),
+                        ),
+                        AppGaps.h10,
+
+                        // ── Password ────────────────────────────────────────
                         InputPrimary(
                           obscureText: _passwordObscured,
-                          focusNode: _focusNodePassword,
-                          controller: _textEditingControllerPassword,
-                          label: 'Password',
+                          focusNode: _passwordFocus,
+                          controller: _passwordCtrl,
+                          label: 'Password (min. 6 characters)',
                           prefixIcon: Icon(
                             Icons.lock_outline_rounded,
-                            color: scheme.primary,
+                            color: accent,
                           ),
                           suffixIcon: Padding(
                             padding: EdgeInsets.only(right: AppSpacing.custom4),
@@ -216,129 +276,127 @@ class _SignupPageState extends State<SignupPage> {
                                     ? Icons.visibility_off_outlined
                                     : Icons.visibility_outlined,
                                 size: AppSpacing.custom24,
+                                color: textColor.withValues(alpha: 0.6),
                               ),
                             ),
                           ),
                         ),
+                        AppGaps.h10,
 
+                        // ── Confirm Password ────────────────────────────────
+                        InputPrimary(
+                          obscureText: _confirmPasswordObscured,
+                          focusNode: _confirmPasswordFocus,
+                          controller: _confirmPasswordCtrl,
+                          label: 'Confirm password',
+                          prefixIcon: Icon(
+                            Icons.lock_outline_rounded,
+                            color: accent,
+                          ),
+                          suffixIcon: Padding(
+                            padding: EdgeInsets.only(right: AppSpacing.custom4),
+                            child: GestureDetector(
+                              onTap: _toggleConfirmPasswordObscured,
+                              child: Icon(
+                                _confirmPasswordObscured
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                                size: AppSpacing.custom24,
+                                color: textColor.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_confirmPasswordCtrl.text.isNotEmpty &&
+                            !_passwordsMatch) ...[
+                          AppGaps.h4,
+                          Text(
+                            'Passwords do not match',
+                            style: AppTextStyles.bodySmallMedium(
+                              color: AppColors.error,
+                            ),
+                          ),
+                        ],
                         AppGaps.h24,
 
-                        /// Create Account button
+                        // ── Create Account Button ───────────────────────────
                         BlocBuilder<SignupBloc, SignupState>(
                           builder: (context, state) => ButtonPrimary(
                             enabled: _canSignUp && state is! SignupLoading,
                             isLoading: state is SignupLoading,
                             text: 'Create Account',
                             bgColor: primary,
-                            onTap: () => context.read<SignupBloc>().add(
-                              SignupSubmitted(
-                                firstName: _textEditingControllerFirstname.text
-                                    .trim(),
-                                lastName: _textEditingControllerLastname.text
-                                    .trim(),
-                                email: _textEditingControllerEmail.text.trim(),
-                                phone: _textEditingControllerPhone.text.trim(),
-                                password: _textEditingControllerPassword.text,
-                                role: _selectedRole,
-                              ),
-                            ),
+                            onTap: _submit,
                           ),
                         ),
-
                         AppGaps.h16,
 
-                        /// Terms
+                        // ── Terms & Privacy (readable & tappable) ───────────
                         Center(
                           child: RichText(
                             textAlign: TextAlign.center,
                             text: TextSpan(
-                              text: 'By creating an account you agree to our ',
-                              style: Theme.of(context).textTheme.bodySmall,
+                              text: 'By signing up, you agree to our ',
+                              style: AppTextStyles.bodySmallRegular(
+                                color: textColor.withValues(alpha: 0.6),
+                              ),
                               children: [
                                 TextSpan(
-                                  text: 'Terms',
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: primary),
-                                ),
-                                TextSpan(
-                                  text: ' & ',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                                TextSpan(
-                                  text: 'Privacy Policy',
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: primary),
+                                  text: 'Terms & Privacy Policy',
+                                  style: AppTextStyles.bodySmallSemibold(
+                                    color: accent,
+                                  ),
+                                  recognizer: TapGestureRecognizer()
+                                    ..onTap = () => Navigator.of(
+                                      context,
+                                    ).pushNamed(AppRoutes.termsPrivacy),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-
-                        AppGaps.h24,
-
-                        /// Divider
-                        Row(
-                          children: [
-                            const Expanded(child: Divider()),
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: AppSpacing.custom16,
-                              ),
-                              child: Text(
-                                'or',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                            const Expanded(child: Divider()),
-                          ],
-                        ),
-
-                        AppGaps.h16,
-
-                        /// Social buttons
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SocialIconButton(
-                              asset: ImageAssets.google(),
-                              onTap: () {},
-                            ),
-                            SizedBox(width: AppSpacing.custom16),
-                            SocialIconButton(
-                              asset: ImageAssets.facebook(),
-                              onTap: () {},
-                            ),
-                            SizedBox(width: AppSpacing.custom16),
-                            SocialIconButton(
-                              asset: ImageAssets.apple(color: Colors.white),
-                              onTap: () {},
-                            ),
-                          ],
                         ),
                       ],
                     ),
                   ),
                 ),
 
-                /// Sign in link
+                // ── Footer Links ────────────────────────────────────────────
                 Padding(
                   padding: EdgeInsets.only(bottom: AppSpacing.custom8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'Already have an account?',
-                        style: Theme.of(context).textTheme.bodyMedium,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Already have an account?',
+                            style: AppTextStyles.bodyMediumRegular(
+                              color: textColor.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _goBackToLogin,
+                            child: Text(
+                              'Sign In',
+                              style: AppTextStyles.bodyMediumBold(
+                                color: accent,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      TextButton(
-                        onPressed: goBackToLogin,
-                        child: Text(
-                          'Sign In',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodyMedium?.copyWith(color: primary),
+                      if (AppConfig.isCustomer)
+                        TextButton(
+                          onPressed: () =>
+                              context.read<AuthCubit>().continueAsGuest(),
+                          child: Text(
+                            'Browse Services as Guest',
+                            style: AppTextStyles.bodySmallMedium(
+                              color: textColor.withValues(alpha: 0.6),
+                            ),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),

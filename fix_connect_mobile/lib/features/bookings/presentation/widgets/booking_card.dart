@@ -1,19 +1,18 @@
+import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-// 📚 CONCEPT: Reusable Presentation Widgets.
-// This widget knows about BookingModel (data layer) but has no business logic.
-// It just renders data and calls callbacks when the user interacts.
-// This keeps it dumb (aka "dumb component" pattern) and highly reusable.
 class BookingCard extends StatelessWidget {
   final BookingModel booking;
   final Color textColor;
   final Color surfaceColor;
   final bool isDark;
   final VoidCallback? onTap;
+  final VoidCallback? onCancel;
+  final VoidCallback? onReport;
 
   const BookingCard({
     super.key,
@@ -22,25 +21,41 @@ class BookingCard extends StatelessWidget {
     required this.surfaceColor,
     required this.isDark,
     this.onTap,
+    this.onCancel,
+    this.onReport,
   });
+
+  bool get _canCancel =>
+      booking.status == BookingStatus.pending ||
+      booking.status == BookingStatus.quoteSent ||
+      booking.status == BookingStatus.confirmed;
+
+  bool get _canReport =>
+      booking.status == BookingStatus.inProgress ||
+      booking.status == BookingStatus.pendingConfirmation;
 
   @override
   Widget build(BuildContext context) {
     final status = booking.status;
     final statusColor = status.color;
+    final primary = Theme.of(context).colorScheme.primary;
+    final accent = isDark ? AppColors.sand : primary;
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
         margin: EdgeInsets.symmetric(
           horizontal: AppSpacing.custom16,
-          vertical: AppSpacing.custom4,
+          vertical: AppSpacing.custom6,
         ),
         decoration: BoxDecoration(
           color: surfaceColor,
           borderRadius: BorderRadius.circular(AppSpacing.custom18),
-          // 📚 CONCEPT: BoxShadow — a subtle shadow that lifts cards off the page.
-          // Multiple shadows can be layered: one for depth, one for a soft glow.
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : primary.withValues(alpha: 0.08),
+          ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
@@ -54,43 +69,49 @@ class BookingCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top row: artisan info + status badge
+              // Top row: artisan info + service + status badge
               Row(
                 children: [
-                  // Avatar
                   CircleAvatar(
                     radius: 22,
-                    backgroundColor: booking.artisanBadgeColor.withValues(
-                      alpha: 0.15,
-                    ),
+                    backgroundColor: accent.withValues(alpha: 0.14),
                     child: Text(
                       booking.artisanInitials,
-                      style: AppTextStyles.bodySmallBold(
-                        color: booking.artisanBadgeColor,
-                      ),
+                      style: AppTextStyles.bodySmallBold(color: accent),
                     ),
                   ),
-                  SizedBox(width: AppSpacing.custom8),
-                  // Name
+                  SizedBox(width: AppSpacing.custom10),
                   Expanded(
-                    child: Text(
-                      booking.artisanName,
-                      style: AppTextStyles.bodyMediumBold(color: textColor),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          booking.artisanName,
+                          style: AppTextStyles.bodyMediumBold(color: textColor),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          booking.service,
+                          style: AppTextStyles.bodySmallRegular(
+                            color: textColor.withValues(alpha: 0.6),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                   ),
-                  // Status badge
+                  const SizedBox(width: 8),
                   _StatusBadge(status: status, statusColor: statusColor),
                 ],
               ),
 
-              SizedBox(height: AppSpacing.custom16),
-
-              // Divider
+              SizedBox(height: AppSpacing.custom12),
               Divider(height: 1, color: textColor.withValues(alpha: 0.08)),
+              SizedBox(height: AppSpacing.custom12),
 
-              SizedBox(height: AppSpacing.custom16),
-
-              // Booking details: service, date, time, price
+              // Middle row: date/time + price
               Row(
                 children: [
                   Expanded(
@@ -99,32 +120,39 @@ class BookingCard extends StatelessWidget {
                       children: [
                         _DetailRow(
                           icon: Icons.calendar_today_rounded,
-                          label: DateFormat(
-                            'EEE, d MMM yyyy',
-                          ).format(booking.scheduledDate),
+                          label:
+                              '${DateFormat('EEE, d MMM').format(booking.scheduledDate)} · ${booking.timeSlot}',
                           textColor: textColor,
-                          iconColor: textColor.withValues(alpha: 0.45),
+                          iconColor: textColor.withValues(alpha: 0.5),
                         ),
-                        SizedBox(height: AppSpacing.custom4),
-                        _DetailRow(
-                          icon: Icons.access_time_rounded,
-                          label: booking.timeSlot,
-                          textColor: textColor,
-                          iconColor: textColor.withValues(alpha: 0.45),
-                        ),
+                        if (booking.address.isNotEmpty) ...[
+                          SizedBox(height: AppSpacing.custom4),
+                          _DetailRow(
+                            icon: Icons.location_on_outlined,
+                            label: booking.address,
+                            textColor: textColor,
+                            iconColor: textColor.withValues(alpha: 0.5),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  // Price
+                  const SizedBox(width: 12),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        booking.totalPrice,
-                        style: AppTextStyles.bodyLargeBold(color: statusColor),
+                        status == BookingStatus.pending
+                            ? 'Pending'
+                            : booking.totalPrice,
+                        style: AppTextStyles.bodyLargeBold(
+                          color: status == BookingStatus.pending
+                              ? textColor.withValues(alpha: 0.5)
+                              : accent,
+                        ),
                       ),
                       Text(
-                        'Total',
+                        status == BookingStatus.pending ? 'Price' : 'Total',
                         style: AppTextStyles.bodySmallRegular(
                           color: textColor.withValues(alpha: 0.5),
                         ),
@@ -133,8 +161,90 @@ class BookingCard extends StatelessWidget {
                   ),
                 ],
               ),
+
+              // Action row: Cancel / Report / View
+              if (_canCancel || _canReport) ...[
+                SizedBox(height: AppSpacing.custom12),
+                Divider(height: 1, color: textColor.withValues(alpha: 0.08)),
+                SizedBox(height: AppSpacing.custom10),
+                Row(
+                  children: [
+                    if (_canCancel && onCancel != null)
+                      _ActionPill(
+                        label: 'Cancel',
+                        icon: Icons.close_rounded,
+                        color: AppColors.error,
+                        onTap: onCancel!,
+                      ),
+                    if (_canReport && onReport != null)
+                      _ActionPill(
+                        label: 'Report Worker',
+                        icon: Icons.flag_outlined,
+                        color: AppColors.error,
+                        onTap: onReport!,
+                      ),
+                    const Spacer(),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          status == BookingStatus.quoteSent ||
+                                  status == BookingStatus.confirmed
+                              ? 'Pay Safely'
+                              : status == BookingStatus.pendingConfirmation
+                              ? 'Confirm Done'
+                              : 'View Details',
+                          style: AppTextStyles.bodySmallBold(color: accent),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 12,
+                          color: accent,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionPill extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _ActionPill({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 4),
+            Text(label, style: AppTextStyles.bodySmallSemibold(color: color)),
+          ],
         ),
       ),
     );
@@ -158,7 +268,7 @@ class _StatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(status.icon, size: 11, color: statusColor),
+          Icon(status.icon, size: 12, color: statusColor),
           const SizedBox(width: 4),
           Text(
             status.label,
@@ -187,9 +297,18 @@ class _DetailRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 13, color: iconColor),
+        Icon(icon, size: 14, color: iconColor),
         const SizedBox(width: 6),
-        Text(label, style: AppTextStyles.bodySmallRegular(color: textColor)),
+        Expanded(
+          child: Text(
+            label,
+            style: AppTextStyles.bodySmallRegular(
+              color: textColor.withValues(alpha: 0.7),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }

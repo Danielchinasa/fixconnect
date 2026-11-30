@@ -71,6 +71,7 @@ class ProfileMenuItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = context.primary;
+    final accent = context.isDark ? AppColors.sand : primary;
     final textColor = context.textColor;
     final subTextColor = context.subTextColor;
 
@@ -88,10 +89,10 @@ class ProfileMenuItem extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: primary.withValues(alpha: 0.1),
+                color: accent.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, size: 18, color: primary),
+              child: Icon(icon, size: 18, color: accent),
             ),
             SizedBox(width: AppSpacing.custom12),
             Expanded(
@@ -117,7 +118,7 @@ class ProfileMenuItem extends StatelessWidget {
             Icon(
               Icons.chevron_right_rounded,
               size: 20,
-              color: primary.withValues(alpha: 0.5),
+              color: accent.withValues(alpha: 0.5),
             ),
           ],
         ),

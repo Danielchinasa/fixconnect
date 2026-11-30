@@ -63,6 +63,17 @@ class AuthCubit extends Cubit<AuthState> {
     }
     final userJson = await _tokenStorage.getUser();
     final user = userJson != null ? UserDto.fromJson(userJson) : null;
+    if (user != null &&
+        ((AppConfig.isArtisan && user.role != UserRole.artisan) ||
+            (AppConfig.isCustomer && user.role == UserRole.artisan))) {
+      await _tokenStorage.clear();
+      emit(
+        AppConfig.isCustomer
+            ? const AuthGuest()
+            : const AuthUnauthenticated(),
+      );
+      return;
+    }
     emit(AuthAuthenticated(user));
   }
 

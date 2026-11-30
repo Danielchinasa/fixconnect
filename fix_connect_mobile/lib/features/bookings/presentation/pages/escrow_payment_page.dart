@@ -57,7 +57,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            'Escrow Payment',
+            'Safe Payment',
             style: AppTextStyles.header4Bold(color: textColor),
           ),
           centerTitle: true,
@@ -126,7 +126,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
                   ButtonPrimary(
                     text: isPaid
                         ? 'Payment Successful ✓'
-                        : 'Pay ${booking.totalPrice} into Escrow',
+                        : 'Pay ${booking.totalPrice} Safely',
                     bgColor: isPaid ? AppColors.secondary : primary,
                     isLoading: isLoading,
                     enabled: !isLoading && !isPaid,

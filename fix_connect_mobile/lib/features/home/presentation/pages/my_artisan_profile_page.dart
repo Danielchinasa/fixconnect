@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
@@ -40,6 +41,7 @@ class _MyArtisanProfileViewState extends State<_MyArtisanProfileView> {
     final bgColor = context.bgColor;
     final textColor = context.textColor;
     final primary = context.primary;
+    final accent = isDark ? AppColors.sand : primary;
     final surfaceColor = context.surfaceColor;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -56,9 +58,9 @@ class _MyArtisanProfileViewState extends State<_MyArtisanProfileView> {
                 SnackBar(
                   content: Text(
                     'Profile updated successfully',
-                    style: AppTextStyles.bodyMediumMedium(color: Colors.black),
+                    style: AppTextStyles.bodyMediumMedium(color: Colors.white),
                   ),
-                  backgroundColor: primary,
+                  backgroundColor: AppColors.cyprus,
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -91,162 +93,168 @@ class _MyArtisanProfileViewState extends State<_MyArtisanProfileView> {
               _ => null,
             };
 
-            return CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                // ── App bar ────────────────────────────────────────────────
-                SliverAppBar(
-                  pinned: true,
-                  backgroundColor: bgColor,
-                  surfaceTintColor: Colors.transparent,
-                  elevation: 0,
-                  leading: IconButton(
-                    icon: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: textColor,
-                      size: 20,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  title: Text(
-                    'Artisan Profile',
-                    style: AppTextStyles.bodyLargeBold(color: textColor),
-                  ),
-                  actions: [
-                    if (artisan != null && !isUpdating)
-                      TextButton.icon(
-                        onPressed: () => _openEditSheet(context, artisan),
-                        icon: Icon(
-                          Icons.edit_outlined,
-                          size: 16,
-                          color: primary,
-                        ),
-                        label: Text(
-                          'Edit',
-                          style: AppTextStyles.bodyMediumSemibold(
-                            color: primary,
-                          ),
-                        ),
-                      ),
-                    if (isUpdating)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 16),
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: primary,
-                          ),
-                        ),
-                      ),
-                  ],
+            return RefreshIndicator(
+              color: primary,
+              onRefresh: () => context.read<MyArtisanProfileCubit>().load(),
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
-
-                // ── States ─────────────────────────────────────────────────
-                if (state is MyArtisanProfileLoading)
-                  const SliverFillRemaining(
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (state is MyArtisanProfileError)
-                  SliverFillRemaining(
-                    child: _ErrorView(
-                      message: state.message,
-                      onRetry: () =>
-                          context.read<MyArtisanProfileCubit>().load(),
-                      textColor: textColor,
-                      primary: primary,
+                slivers: [
+                  // ── App bar ────────────────────────────────────────────────
+                  SliverAppBar(
+                    pinned: true,
+                    backgroundColor: bgColor,
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 0,
+                    leading: IconButton(
+                      icon: Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        color: textColor,
+                        size: 20,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
                     ),
-                  )
-                else if (artisan != null) ...[
-                  // ── Hero header ──────────────────────────────────────────
-                  SliverToBoxAdapter(
-                    child: _HeroSection(
-                      artisan: artisan,
-                      primary: primary,
-                      textColor: textColor,
-                      surfaceColor: surfaceColor,
-                      isDark: isDark,
+                    title: Text(
+                      'My Work Profile',
+                      style: AppTextStyles.bodyLargeBold(color: textColor),
                     ),
+                    actions: [
+                      if (artisan != null && !isUpdating)
+                        TextButton.icon(
+                          onPressed: () => _openEditSheet(context, artisan),
+                          icon: Icon(
+                            Icons.edit_outlined,
+                            size: 16,
+                            color: accent,
+                          ),
+                          label: Text(
+                            'Edit',
+                            style: AppTextStyles.bodyMediumSemibold(
+                              color: accent,
+                            ),
+                          ),
+                        ),
+                      if (isUpdating)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 16),
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: accent,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  SliverToBoxAdapter(child: AppGaps.h16),
 
-                  // ── Stats row ────────────────────────────────────────────
-                  SliverToBoxAdapter(
-                    child: _StatsRow(
-                      artisan: artisan,
-                      primary: primary,
-                      textColor: textColor,
-                      surfaceColor: surfaceColor,
+                  // ── States ─────────────────────────────────────────────────
+                  if (state is MyArtisanProfileLoading)
+                    const SliverFillRemaining(
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (state is MyArtisanProfileError)
+                    SliverFillRemaining(
+                      child: _ErrorView(
+                        message: state.message,
+                        onRetry: () =>
+                            context.read<MyArtisanProfileCubit>().load(),
+                        textColor: textColor,
+                        primary: primary,
+                      ),
+                    )
+                  else if (artisan != null) ...[
+                    // ── Hero header ──────────────────────────────────────────
+                    SliverToBoxAdapter(
+                      child: _HeroSection(
+                        artisan: artisan,
+                        primary: accent,
+                        textColor: textColor,
+                        surfaceColor: surfaceColor,
+                        isDark: isDark,
+                      ),
                     ),
-                  ),
-                  SliverToBoxAdapter(child: AppGaps.h16),
+                    SliverToBoxAdapter(child: AppGaps.h16),
 
-                  // ── Info cards ───────────────────────────────────────────
-                  SliverToBoxAdapter(
-                    child: _InfoCards(
-                      artisan: artisan,
-                      primary: primary,
-                      textColor: textColor,
-                      surfaceColor: surfaceColor,
+                    // ── Stats row ────────────────────────────────────────────
+                    SliverToBoxAdapter(
+                      child: _StatsRow(
+                        artisan: artisan,
+                        primary: accent,
+                        textColor: textColor,
+                        surfaceColor: surfaceColor,
+                      ),
                     ),
-                  ),
-                  SliverToBoxAdapter(child: AppGaps.h16),
+                    SliverToBoxAdapter(child: AppGaps.h16),
 
-                  // ── Bio ──────────────────────────────────────────────────
-                  SliverToBoxAdapter(
-                    child: _SectionCard(
-                      title: 'About Me',
-                      icon: Icons.person_outline_rounded,
-                      primary: primary,
-                      textColor: textColor,
-                      surfaceColor: surfaceColor,
-                      isDark: isDark,
-                      child: Text(
-                        artisan.bio.isNotEmpty
-                            ? artisan.bio
-                            : 'No bio added yet. Tap Edit to add one.',
-                        style: AppTextStyles.bodyMediumRegular(
-                          color: artisan.bio.isNotEmpty
-                              ? textColor
-                              : textColor.withOpacity(0.45),
+                    // ── Info cards ───────────────────────────────────────────
+                    SliverToBoxAdapter(
+                      child: _InfoCards(
+                        artisan: artisan,
+                        primary: accent,
+                        textColor: textColor,
+                        surfaceColor: surfaceColor,
+                      ),
+                    ),
+                    SliverToBoxAdapter(child: AppGaps.h16),
+
+                    // ── Bio ──────────────────────────────────────────────────
+                    SliverToBoxAdapter(
+                      child: _SectionCard(
+                        title: 'About Me',
+                        icon: Icons.person_outline_rounded,
+                        primary: accent,
+                        textColor: textColor,
+                        surfaceColor: surfaceColor,
+                        isDark: isDark,
+                        child: Text(
+                          artisan.bio.isNotEmpty
+                              ? artisan.bio
+                              : 'No bio added yet. Tap Edit to add one.',
+                          style: AppTextStyles.bodyMediumRegular(
+                            color: artisan.bio.isNotEmpty
+                                ? textColor
+                                : textColor.withOpacity(0.45),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  SliverToBoxAdapter(child: AppGaps.h16),
+                    SliverToBoxAdapter(child: AppGaps.h16),
 
-                  // ── Categories ───────────────────────────────────────────
-                  SliverToBoxAdapter(
-                    child: _CategoriesCard(
-                      artisan: artisan,
-                      primary: primary,
-                      textColor: textColor,
-                      surfaceColor: surfaceColor,
-                      isDark: isDark,
-                      onManage: () => _openCategorySheet(context, artisan),
+                    // ── Categories ───────────────────────────────────────────
+                    SliverToBoxAdapter(
+                      child: _CategoriesCard(
+                        artisan: artisan,
+                        primary: accent,
+                        textColor: textColor,
+                        surfaceColor: surfaceColor,
+                        isDark: isDark,
+                        onManage: () => _openCategorySheet(context, artisan),
+                      ),
                     ),
-                  ),
-                  SliverToBoxAdapter(child: AppGaps.h16),
+                    SliverToBoxAdapter(child: AppGaps.h16),
 
-                  // ── Weekly schedule ──────────────────────────────────────
-                  SliverToBoxAdapter(
-                    child: _ScheduleCard(
-                      artisan: artisan,
-                      primary: primary,
-                      textColor: textColor,
-                      surfaceColor: surfaceColor,
-                      isDark: isDark,
+                    // ── Weekly schedule ──────────────────────────────────────
+                    SliverToBoxAdapter(
+                      child: _ScheduleCard(
+                        artisan: artisan,
+                        primary: accent,
+                        textColor: textColor,
+                        surfaceColor: surfaceColor,
+                        isDark: isDark,
+                      ),
                     ),
-                  ),
 
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: MediaQuery.of(context).padding.bottom + 32,
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: MediaQuery.of(context).padding.bottom + 32,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             );
           },
         ),
@@ -599,12 +607,12 @@ class _InfoCards extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: _InfoTile(
-              icon: Icons.attach_money_rounded,
+              icon: Icons.schedule_rounded,
               iconColor: primary,
-              label: 'Starting Price',
-              value: artisan.startingPrice.isNotEmpty
-                  ? artisan.startingPrice
-                  : 'Not set',
+              label: 'Response Time',
+              value: artisan.responseTime.isNotEmpty
+                  ? artisan.responseTime
+                  : 'Fast reply',
               surfaceColor: surfaceColor,
               textColor: textColor,
             ),
@@ -944,7 +952,7 @@ class _ErrorView extends StatelessWidget {
               ),
               child: Text(
                 'Try Again',
-                style: AppTextStyles.bodySmallSemibold(color: Colors.black),
+                style: AppTextStyles.bodySmallSemibold(color: Colors.white),
               ),
             ),
           ],

@@ -1,8 +1,9 @@
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
+import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
-import 'package:fix_connect_mobile/features/notifications/data/datasources/notifications_mock_datasource.dart';
+import 'package:fix_connect_mobile/features/notifications/data/datasources/notifications_remote_datasource.dart';
 import 'package:fix_connect_mobile/features/notifications/data/models/notification_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,16 +16,58 @@ class NotificationsPage extends StatefulWidget {
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
-  late final List<NotificationModel> _notifications =
-      NotificationsMockDatasource.getNotifications();
+  List<NotificationModel> _notifications = [];
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final list = await sl<NotificationsRemoteDataSource>().getNotifications();
+      if (!mounted) return;
+      setState(() {
+        _notifications = list;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
 
   int get _unreadCount => _notifications.where((n) => !n.isRead).length;
 
-  void _markAllRead() =>
-      setState(() { for (final n in _notifications) n.isRead = true; });
+  Future<void> _markAllRead() async {
+    setState(() {
+      for (final n in _notifications) {
+        n.isRead = true;
+      }
+    });
+    try {
+      await sl<NotificationsRemoteDataSource>().markAllRead();
+    } catch (_) {}
+  }
 
-  void _markRead(String id) => setState(
-      () => _notifications.firstWhere((n) => n.id == id).isRead = true);
+  Future<void> _markRead(String id) async {
+    setState(
+      () => _notifications.firstWhere((n) => n.id == id).isRead = true,
+    );
+    try {
+      await sl<NotificationsRemoteDataSource>().markRead(id);
+    } catch (_) {}
+  }
 
   bool _isToday(DateTime dt) {
     final now = DateTime.now();
@@ -86,7 +129,27 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ),
           ],
         ),
-        body: _notifications.isEmpty
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+            ? Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.error_outline_rounded,
+                      size: 48, color: primary.withValues(alpha: 0.4)),
+                  AppGaps.h8,
+                  Text(_error!,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyMediumRegular(
+                          color: textColor.withValues(alpha: 0.6))),
+                  AppGaps.h16,
+                  TextButton(
+                    onPressed: _load,
+                    child: Text('Retry',
+                        style: AppTextStyles.bodyMediumSemibold(color: primary)),
+                  ),
+                ]),
+              )
+            : _notifications.isEmpty
             ? Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.notifications_none_rounded,
@@ -97,27 +160,31 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           color: textColor.withValues(alpha: 0.5))),
                 ]),
               )
-            : ListView(
-                padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).padding.bottom + 16),
-                children: [
-                  if (_today.isNotEmpty) ...[
-                    _SectionLabel(label: 'Today', textColor: textColor),
-                    ..._today.map((n) => _NotifTile(
-                          notification: n,
-                          timeLabel: _timeLabel(n.time),
-                          onTap: () => _markRead(n.id),
-                        )),
+            : RefreshIndicator(
+                color: primary,
+                onRefresh: _load,
+                child: ListView(
+                  padding: EdgeInsets.only(
+                      bottom: MediaQuery.of(context).padding.bottom + 16),
+                  children: [
+                    if (_today.isNotEmpty) ...[
+                      _SectionLabel(label: 'Today', textColor: textColor),
+                      ..._today.map((n) => _NotifTile(
+                            notification: n,
+                            timeLabel: _timeLabel(n.time),
+                            onTap: () => _markRead(n.id),
+                          )),
+                    ],
+                    if (_earlier.isNotEmpty) ...[
+                      _SectionLabel(label: 'Earlier', textColor: textColor),
+                      ..._earlier.map((n) => _NotifTile(
+                            notification: n,
+                            timeLabel: _timeLabel(n.time),
+                            onTap: () => _markRead(n.id),
+                          )),
+                    ],
                   ],
-                  if (_earlier.isNotEmpty) ...[
-                    _SectionLabel(label: 'Earlier', textColor: textColor),
-                    ..._earlier.map((n) => _NotifTile(
-                          notification: n,
-                          timeLabel: _timeLabel(n.time),
-                          onTap: () => _markRead(n.id),
-                        )),
-                  ],
-                ],
+                ),
               ),
       ),
     );
