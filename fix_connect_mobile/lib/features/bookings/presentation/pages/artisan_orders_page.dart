@@ -264,7 +264,7 @@ class _TabLabel extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  color: highlight ? const Color(0xFF0dd0f0) : null,
+                  color: highlight ? const Color(0xFF004741) : null,
                 ),
               ),
             ),

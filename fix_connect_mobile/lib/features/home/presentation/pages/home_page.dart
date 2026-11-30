@@ -1,6 +1,7 @@
 import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/widgets/guest_auth_prompt.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/artisan_orders_cubit.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/my_bookings_cubit.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/pages/artisan_orders_page.dart';
@@ -53,57 +54,81 @@ class _HomePageState extends State<HomePage> {
     final isDark = theme.brightness == Brightness.dark;
     final primary = theme.colorScheme.primary;
 
-    // Determine the user's role to show the appropriate bookings tab.
-    final authState = context.read<AuthCubit>().state;
+    // Determine the user's auth status and role to show the appropriate tabs.
+    final authState = context.watch<AuthCubit>().state;
+    final isAuthenticated = authState is AuthAuthenticated;
     final isArtisan =
-        authState is AuthAuthenticated &&
-        authState.user?.role == UserRole.artisan;
+        isAuthenticated && authState.user?.role == UserRole.artisan;
 
     // Built here (not static const) so the callback can be wired in.
     final tabs = [
       HomeTab(
         onSeeAllServices: _switchToServicesTab,
-        onAvatarTap: () => setState(() => _currentNavIndex = 4),
       ),
       const ServicesAllPage(),
-      isArtisan
-          ? BlocProvider(
-              create: (_) => sl<ArtisanOrdersCubit>(),
-              child: const ArtisanOrdersPage(),
-            )
-          : BlocProvider(
-              create: (_) => sl<MyBookingsCubit>(),
-              child: const BookingsPage(),
+      if (!isAuthenticated)
+        const GuestPromptView(
+          icon: Icons.calendar_today_rounded,
+          title: 'See Your Bookings',
+          message:
+              'Sign in or create a free account to book artisans and track your jobs.',
+        )
+      else if (isArtisan)
+        const ArtisanOrdersPage()
+      else
+        const BookingsPage(),
+      if (!isAuthenticated)
+        const GuestPromptView(
+          icon: Icons.chat_bubble_outline_rounded,
+          title: 'Your Messages',
+          message:
+              'Sign in or create a free account to chat with artisans.',
+        )
+      else
+        const _PlaceholderTab(
+          label: 'Messages',
+          icon: Icons.chat_bubble_rounded,
+        ),
+      if (!isAuthenticated)
+        const GuestPromptView(
+          icon: Icons.person_outline_rounded,
+          title: 'Your Profile',
+          message:
+              'Sign in or create a free account to manage your details and saved addresses.',
+        )
+      else if (isArtisan)
+        MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
+            BlocProvider(create: (_) => sl<AddressCubit>()..load()),
+            BlocProvider(
+              create: (_) => sl<MyArtisanProfileCubit>()..load(),
             ),
-      const _PlaceholderTab(label: 'Messages', icon: Icons.chat_bubble_rounded),
-      isArtisan
-          ? MultiBlocProvider(
-              providers: [
-                BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
-                BlocProvider(create: (_) => sl<AddressCubit>()..load()),
-                BlocProvider(
-                  create: (_) => sl<MyArtisanProfileCubit>()..load(),
-                ),
-                // ReviewsCubit created without load(); artisan reviews are
-                // triggered once MyArtisanProfileCubit returns the profile ID.
-                BlocProvider(create: (_) => sl<ReviewsCubit>()),
-              ],
-              child: const UserProfilePage(),
-            )
-          : MultiBlocProvider(
-              providers: [
-                BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
-                BlocProvider(create: (_) => sl<AddressCubit>()..load()),
-                BlocProvider(create: (_) => sl<ReviewsCubit>()..load()),
-              ],
-              child: const UserProfilePage(),
-            ),
+            // ReviewsCubit created without load(); artisan reviews are
+            // triggered once MyArtisanProfileCubit returns the profile ID.
+            BlocProvider(create: (_) => sl<ReviewsCubit>()),
+          ],
+          child: const UserProfilePage(),
+        )
+      else
+        MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
+            BlocProvider(create: (_) => sl<AddressCubit>()..load()),
+            BlocProvider(create: (_) => sl<ReviewsCubit>()..load()),
+          ],
+          child: const UserProfilePage(),
+        ),
     ];
 
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => sl<ServicesCubit>()..load()),
         BlocProvider(create: (_) => sl<FeaturedArtisansCubit>()..load()),
+        if (isAuthenticated && isArtisan)
+          BlocProvider(create: (_) => sl<ArtisanOrdersCubit>()..load()),
+        if (isAuthenticated && !isArtisan)
+          BlocProvider(create: (_) => sl<MyBookingsCubit>()..load()),
       ],
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,

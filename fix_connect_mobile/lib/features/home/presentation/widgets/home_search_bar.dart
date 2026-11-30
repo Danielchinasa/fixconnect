@@ -47,7 +47,7 @@ class HomeSearchBar extends StatelessWidget {
                 textInputAction: TextInputAction.search,
                 style: AppTextStyles.bodyMediumRegular(color: textColor),
                 decoration: InputDecoration(
-                  hintText: 'Search services or artisans…',
+                  hintText: 'Search plumber, electrician…',
                   hintStyle: AppTextStyles.bodyMediumRegular(
                     color: textColor.withOpacity(0.4),
                   ),

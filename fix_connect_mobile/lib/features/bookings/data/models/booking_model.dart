@@ -54,7 +54,7 @@ extension BookingStatusExtension on BookingStatus {
   Color get color {
     switch (this) {
       case BookingStatus.pending:
-        return const Color(0xFF0dd0f0);
+        return const Color(0xFF004741);
       case BookingStatus.quoteSent:
         return const Color(0xFF8B5CF6);
       case BookingStatus.declined:

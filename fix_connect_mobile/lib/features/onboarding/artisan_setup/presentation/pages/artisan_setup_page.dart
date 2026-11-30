@@ -495,7 +495,7 @@ class _ProfileStepState extends State<_ProfileStep> {
                   trailing: const Icon(
                     Icons.arrow_forward_rounded,
                     size: 18,
-                    color: Colors.black,
+                    color: Colors.white,
                   ),
                   isLoading: isLoading,
                   enabled: !isLoading,
@@ -608,7 +608,7 @@ class _CategoriesStep extends StatelessWidget {
                     trailing: const Icon(
                       Icons.check_rounded,
                       size: 18,
-                      color: Colors.black,
+                      color: Colors.white,
                     ),
                     isLoading: state is ArtisanSetupLoading,
                     enabled: state is! ArtisanSetupLoading,

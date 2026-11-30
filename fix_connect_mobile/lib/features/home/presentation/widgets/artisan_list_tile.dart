@@ -155,14 +155,8 @@ class ArtisanListTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        'From',
-                        style: AppTextStyles.bodySmallRegular(
-                          color: textColor.withOpacity(0.5),
-                        ),
-                      ),
-                      Text(
-                        artisan.startingPrice,
-                        style: AppTextStyles.bodyMediumBold(color: primary),
+                        'Free quote',
+                        style: AppTextStyles.bodySmallSemibold(color: primary),
                       ),
                       const SizedBox(height: 8),
                       Container(

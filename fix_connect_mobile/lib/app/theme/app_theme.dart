@@ -26,8 +26,11 @@ class AppTheme {
 
     colorScheme: ColorScheme.light(
       primary: AppColors.primaryLight,
+      onPrimary: AppColors.onPrimary,
       secondary: AppColors.secondary,
+      onSecondary: AppColors.cyprus,
       surface: AppColors.lightBackground,
+      onSurface: AppColors.lightText,
       error: AppColors.error,
     ),
     extensions: [
@@ -51,21 +54,20 @@ class AppTheme {
     primaryColor: AppColors.primaryDark,
 
     textTheme: TextTheme(
-      titleLarge: AppTextStyles.heading.copyWith(color: AppColors.primaryDark),
-      displayLarge: AppTextStyles.h2Heading.copyWith(
-        color: AppColors.primaryDark,
-      ),
-      displayMedium: AppTextStyles.h3Heading.copyWith(
-        color: AppColors.primaryDark,
-      ),
+      titleLarge: AppTextStyles.heading.copyWith(color: AppColors.sand),
+      displayLarge: AppTextStyles.h2Heading.copyWith(color: AppColors.sand),
+      displayMedium: AppTextStyles.h3Heading.copyWith(color: AppColors.sand),
       bodyMedium: AppTextStyles.body.copyWith(color: AppColors.darkText),
       bodySmall: AppTextStyles.description.copyWith(color: Colors.white70),
     ),
 
     colorScheme: ColorScheme.dark(
       primary: AppColors.primaryDark,
+      onPrimary: AppColors.sand,
       secondary: AppColors.secondary,
+      onSecondary: AppColors.cyprus,
       surface: AppColors.darkBackground,
+      onSurface: AppColors.darkText,
       error: AppColors.error,
     ),
 

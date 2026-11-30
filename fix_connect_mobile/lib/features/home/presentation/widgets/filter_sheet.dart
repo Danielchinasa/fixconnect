@@ -313,7 +313,7 @@ class _FilterSheetState extends State<FilterSheet> {
               ),
               child: Text(
                 'Apply Filters',
-                style: AppTextStyles.header4Bold(color: Colors.black),
+                style: AppTextStyles.header4Bold(color: Colors.white),
               ),
             ),
           ),

@@ -228,7 +228,7 @@ class _ArtisanMiniCard extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    artisan.startingPrice,
+                    'Free quote',
                     style: AppTextStyles.bodySmallBold(color: primary),
                     overflow: TextOverflow.ellipsis,
                   ),

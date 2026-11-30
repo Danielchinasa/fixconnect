@@ -22,11 +22,12 @@ class MyApp extends StatelessWidget {
       // Prevents re-navigation when AuthCubit emits a fresh user on profile refresh.
       listenWhen: (previous, current) =>
           (previous is! AuthAuthenticated && current is AuthAuthenticated) ||
+          (previous is! AuthGuest && current is AuthGuest) ||
           (previous is! AuthUnauthenticated && current is AuthUnauthenticated),
       listener: (context, state) async {
         final nav = AppNavigator.navigatorKey.currentState;
         if (nav == null) return;
-        if (state is AuthAuthenticated) {
+        if (state is AuthAuthenticated || state is AuthGuest) {
           nav.pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
         } else if (state is AuthUnauthenticated) {
           final seen = await OnboardingPrefs.hasSeenOnboarding();

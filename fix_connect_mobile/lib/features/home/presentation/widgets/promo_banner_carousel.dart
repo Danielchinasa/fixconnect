@@ -25,7 +25,7 @@ class _PromoBannerCarouselState extends State<PromoBannerCarousel> {
     _BannerData(
       headline: 'Get 20% off your\nfirst booking!',
       subtitle: 'New users only. Use code FIRST20',
-      gradient: [Color(0xFF0dd0f0), Color(0xFF0066CC)],
+      gradient: [Color(0xFF004741), Color(0xFF006B62)],
       icon: Icons.discount_rounded,
     ),
     _BannerData(

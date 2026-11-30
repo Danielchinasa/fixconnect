@@ -83,7 +83,7 @@ class ServiceHeroHeader extends StatelessWidget {
                   Text(
                     service.name,
                     style: const TextStyle(
-                      color: Colors.black,
+                      color: Colors.white,
                       fontSize: 30,
                       fontWeight: FontWeight.w800,
                       height: 1.1,
@@ -131,18 +131,21 @@ class ServiceHeroBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.08),
+        color: Colors.white.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.black.withOpacity(0.15), width: 1),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.25),
+          width: 1,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: Colors.black87, size: 11),
+          Icon(icon, color: Colors.white, size: 11),
           const SizedBox(width: 4),
           Text(
             label,
-            style: AppTextStyles.bodySmallMedium(color: Colors.black87),
+            style: AppTextStyles.bodySmallMedium(color: Colors.white),
           ),
         ],
       ),
@@ -165,13 +168,13 @@ class _ServiceIcon extends StatelessWidget {
         child: SvgPicture.string(
           iconSvg!,
           fit: BoxFit.contain,
-          colorFilter: const ColorFilter.mode(Colors.black, BlendMode.srcIn),
+          colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
         ),
       );
     }
     return Icon(
       NetworkSvgIcon.iconForCategory(serviceName),
-      color: Colors.black87,
+      color: Colors.white,
       size: 38,
     );
   }
