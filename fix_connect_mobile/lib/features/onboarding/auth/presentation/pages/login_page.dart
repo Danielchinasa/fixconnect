@@ -237,6 +237,18 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ],
                 ),
+                TextButton(
+                  onPressed: () =>
+                      context.read<AuthCubit>().continueAsGuest(),
+                  child: Text(
+                    'Browse Services as Guest',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

@@ -163,7 +163,7 @@ class ProfileHeroHeader extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
-                          color: Colors.black,
+                          color: Colors.white,
                           letterSpacing: 0.3,
                         ),
                       ),
@@ -171,7 +171,7 @@ class ProfileHeroHeader extends StatelessWidget {
                         const SizedBox(width: 6),
                         const Icon(
                           Icons.verified_rounded,
-                          color: Colors.black,
+                          color: Colors.white,
                           size: 20,
                         ),
                       ],
@@ -196,17 +196,17 @@ class ProfileHeroHeader extends StatelessWidget {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.08),
+                                  color: Colors.white.withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
-                                    color: Colors.black.withOpacity(0.15),
+                                    color: Colors.white.withValues(alpha: 0.25),
                                     width: 1,
                                   ),
                                 ),
                                 child: Text(
                                   cat.name,
                                   style: const TextStyle(
-                                    color: Colors.black,
+                                    color: Colors.white,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -226,10 +226,10 @@ class ProfileHeroHeader extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.08),
+                      color: Colors.white.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: Colors.black.withOpacity(0.15),
+                        color: Colors.white.withValues(alpha: 0.25),
                         width: 1,
                       ),
                     ),
@@ -242,7 +242,7 @@ class ProfileHeroHeader extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: artisan.isOnline
                                 ? const Color(0xFF22C55E)
-                                : Colors.black.withOpacity(0.35),
+                                : Colors.white.withValues(alpha: 0.45),
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -250,7 +250,7 @@ class ProfileHeroHeader extends StatelessWidget {
                         Text(
                           artisan.isOnline ? 'Online Now' : 'Currently Offline',
                           style: const TextStyle(
-                            color: Colors.black,
+                            color: Colors.white,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),

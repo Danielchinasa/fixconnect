@@ -1,8 +1,8 @@
 import 'package:fix_connect_mobile/app/router/route_names.dart';
+import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
-import 'package:fix_connect_mobile/core/constants/integer_constants.dart';
 import 'package:fix_connect_mobile/core/widgets/network_svg_icon.dart';
 import 'package:fix_connect_mobile/features/home/data/models/service_category_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/services_cubit.dart';
@@ -40,18 +40,18 @@ class ServiceCategoryGrid extends StatelessWidget {
           );
         }
         if (state is ServicesLoaded) {
-          // Show first 8 on home screen; rest accessible via "See all".
-          final displayed = state.categories.take(8).toList();
+          // Show 6 clear categories (2 rows of 3) on home; rest via "See all".
+          final displayed = state.categories.take(6).toList();
           return Padding(
             padding: EdgeInsets.symmetric(horizontal: AppSpacing.custom16),
             child: GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: IntegerConstants.custom4,
+                crossAxisCount: 3,
                 mainAxisSpacing: AppSpacing.custom12,
                 crossAxisSpacing: AppSpacing.custom12,
-                childAspectRatio: 0.95,
+                childAspectRatio: 0.92,
               ),
               itemCount: displayed.length,
               itemBuilder: (context, index) {
@@ -60,6 +60,8 @@ class ServiceCategoryGrid extends StatelessWidget {
                   category: cat,
                   primary: primary,
                   textColor: textColor,
+                  surfaceColor: surfaceColor,
+                  isDark: isDark,
                   onTap: () => Navigator.of(
                     context,
                   ).pushNamed(AppRoutes.serviceDetail, arguments: cat),
@@ -88,12 +90,12 @@ class _LoadingGrid extends StatelessWidget {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: IntegerConstants.custom4,
+          crossAxisCount: 3,
           mainAxisSpacing: AppSpacing.custom12,
           crossAxisSpacing: AppSpacing.custom12,
-          childAspectRatio: 0.95,
+          childAspectRatio: 0.92,
         ),
-        itemCount: 8,
+        itemCount: 6,
         itemBuilder: (_, __) => Container(
           decoration: BoxDecoration(
             color: primary.withValues(alpha: 0.08),
@@ -152,12 +154,16 @@ class _CategoryItem extends StatefulWidget {
   final ServiceCategoryModel category;
   final Color primary;
   final Color textColor;
+  final Color surfaceColor;
+  final bool isDark;
   final VoidCallback onTap;
 
   const _CategoryItem({
     required this.category,
     required this.primary,
     required this.textColor,
+    required this.surfaceColor,
+    required this.isDark,
     required this.onTap,
   });
 
@@ -184,48 +190,80 @@ class _CategoryItemState extends State<_CategoryItem> {
           cat: widget.category,
           primary: widget.primary,
           textColor: widget.textColor,
+          surfaceColor: widget.surfaceColor,
+          isDark: widget.isDark,
         ),
       ),
     );
   }
 }
 
-// ── Tile: icon (network or fallback) + label ──────────────────────────────────
+// ── Tile: prominent icon badge + readable label ──────────────────────────────
 
 class _CategoryTile extends StatelessWidget {
   final ServiceCategoryModel cat;
   final Color primary;
   final Color textColor;
+  final Color surfaceColor;
+  final bool isDark;
 
   const _CategoryTile({
     required this.cat,
     required this.primary,
     required this.textColor,
+    required this.surfaceColor,
+    required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
+    final iconColor = isDark ? AppColors.sand : primary;
+
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(vertical: AppSpacing.custom14),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       decoration: BoxDecoration(
-        color: primary.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(AppSpacing.custom18),
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : primary.withValues(alpha: 0.08),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _CategoryIcon(
-            iconSvg: cat.iconSvg,
-            categoryName: cat.name,
-            primary: primary,
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.sand.withValues(alpha: 0.12)
+                  : primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Center(
+              child: _CategoryIcon(
+                iconSvg: cat.iconSvg,
+                categoryName: cat.name,
+                color: iconColor,
+              ),
+            ),
           ),
-          AppGaps.h4,
+          const SizedBox(height: 8),
           Text(
             cat.name,
-            style: AppTextStyles.bodySmallMedium(color: textColor),
+            style: AppTextStyles.bodySmallSemibold(color: textColor),
             textAlign: TextAlign.center,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
         ],
@@ -239,31 +277,31 @@ class _CategoryTile extends StatelessWidget {
 class _CategoryIcon extends StatelessWidget {
   final String? iconSvg;
   final String categoryName;
-  final Color primary;
+  final Color color;
 
   const _CategoryIcon({
     this.iconSvg,
     required this.categoryName,
-    required this.primary,
+    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
     if (iconSvg != null && iconSvg!.isNotEmpty) {
       return SizedBox(
-        width: AppSpacing.custom24,
-        height: AppSpacing.custom24,
+        width: 30,
+        height: 30,
         child: SvgPicture.string(
           iconSvg!,
           fit: BoxFit.contain,
-          colorFilter: ColorFilter.mode(primary, BlendMode.srcIn),
+          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
         ),
       );
     }
     return Icon(
       NetworkSvgIcon.iconForCategory(categoryName),
-      color: primary,
-      size: AppSpacing.custom24,
+      color: color,
+      size: 30,
     );
   }
 }

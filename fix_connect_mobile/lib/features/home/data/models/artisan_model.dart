@@ -57,7 +57,7 @@ class ArtisanModel {
 
   /// Consistent avatar background colour, deterministically derived from [id].
   static const _avatarColors = [
-    Color(0xFF0dd0f0), // cyan / primary
+    Color(0xFF004741), // Cyprus / primary
     Color(0xFF22C55E), // green
     Color(0xFF8B5CF6), // purple
     Color(0xFFF97316), // orange

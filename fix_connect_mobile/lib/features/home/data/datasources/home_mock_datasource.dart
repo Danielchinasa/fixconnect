@@ -176,7 +176,7 @@ class HomeMockDatasource {
           id: 'r2a',
           reviewerName: 'David Afolabi',
           reviewerInitials: 'DA',
-          avatarColor: Color(0xFF0dd0f0),
+          avatarColor: Color(0xFF004741),
           rating: 5.0,
           comment:
               'Amina upgraded our entire electrical panel safely and efficiently. She walked me through every step. Very knowledgeable and trustworthy.',
@@ -228,7 +228,7 @@ class HomeMockDatasource {
           id: 'r3c',
           reviewerName: 'Hauwa Danladi',
           reviewerInitials: 'HD',
-          avatarColor: Color(0xFF0dd0f0),
+          avatarColor: Color(0xFF004741),
           rating: 4.5,
           comment:
               'Made custom shelves for our home office. Excellent quality wood and very neat finishing. Highly recommended for bespoke furniture.',
@@ -292,7 +292,7 @@ class HomeMockDatasource {
           id: 'r5c',
           reviewerName: 'Musa Bello',
           reviewerInitials: 'MB',
-          avatarColor: Color(0xFF0dd0f0),
+          avatarColor: Color(0xFF004741),
           rating: 4.5,
           comment:
               'Created a beautiful feature accent wall in our bedroom. The design was exactly as I requested. Very creative and skilled.',

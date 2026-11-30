@@ -25,8 +25,11 @@ class ButtonPrimary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final colorScheme = Theme.of(context).colorScheme;
+    final primary = colorScheme.primary;
     final isInverse = bgColor != primary;
+    final resolvedTextColor =
+        textColor ?? (isInverse ? colorScheme.onSurface : colorScheme.onPrimary);
 
     return Container(
       decoration: BoxDecoration(
@@ -66,7 +69,7 @@ class ButtonPrimary extends StatelessWidget {
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    textColor ?? Theme.of(context).colorScheme.surface,
+                    resolvedTextColor,
                   ),
                 ),
               )
@@ -74,7 +77,7 @@ class ButtonPrimary extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  _buildTextWidget(context),
+                  _buildTextWidget(resolvedTextColor),
                   if (trailing != null) _buildTrailingWidget(),
                 ],
               ),
@@ -82,15 +85,13 @@ class ButtonPrimary extends StatelessWidget {
     );
   }
 
-  Widget _buildTextWidget(BuildContext context) {
+  Widget _buildTextWidget(Color resolvedTextColor) {
     return Flexible(
       child: Text(
         text,
         textAlign: TextAlign.center,
         overflow: TextOverflow.ellipsis,
-        style: AppTextStyles.header4Bold(
-          color: textColor ?? Theme.of(context).colorScheme.surface,
-        ),
+        style: AppTextStyles.header4Bold(color: resolvedTextColor),
       ),
     );
   }

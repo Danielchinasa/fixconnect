@@ -22,7 +22,7 @@ extension NotificationTypeX on NotificationType {
   Color get color {
     switch (this) {
       case NotificationType.bookingConfirmed: return const Color(0xFF22C55E);
-      case NotificationType.bookingReminder:  return const Color(0xFF0dd0f0);
+      case NotificationType.bookingReminder:  return const Color(0xFF004741);
       case NotificationType.payment:          return const Color(0xFF8B5CF6);
       case NotificationType.promo:            return const Color(0xFFFF9500);
       case NotificationType.reviewRequest:    return const Color(0xFFFFB800);

@@ -426,18 +426,28 @@ class _ArtisanListTile extends StatelessWidget {
 
                 const SizedBox(height: 6),
 
-                // Starting price
+                // Quote expectation
                 Text(
-                  artisan.startingPrice,
-                  style: AppTextStyles.bodySmallSemibold(color: primary),
+                  'Free quote',
+                  style: AppTextStyles.bodySmallSemibold(
+                    color: isDark ? Colors.white : primary,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'starting',
-                  style: AppTextStyles.bodySmallRegular(
-                    color: textColor.withOpacity(0.40),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'View',
+                    style: AppTextStyles.bodySmallBold(color: Colors.white),
                   ),
                 ),
               ],

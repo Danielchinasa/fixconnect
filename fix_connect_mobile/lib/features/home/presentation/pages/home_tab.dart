@@ -4,24 +4,27 @@ import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
+import 'package:fix_connect_mobile/core/widgets/guest_auth_prompt.dart';
+import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/cubit/artisan_orders_cubit.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/cubit/my_bookings_cubit.dart';
 import 'package:fix_connect_mobile/features/home/data/datasources/home_mock_datasource.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/data/models/home_filter.dart';
+import 'package:fix_connect_mobile/features/home/presentation/widgets/action_needed_banner.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan_list_tile.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/empty_search_result.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/filter_sheet.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/home_header.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/home_search_bar.dart';
-import 'package:fix_connect_mobile/features/home/presentation/widgets/how_it_works.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/location_picker_sheet.dart';
-import 'package:fix_connect_mobile/features/home/presentation/widgets/promo_banner_carousel.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/section_header.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/service_category_grid.dart';
-import 'package:fix_connect_mobile/features/home/presentation/widgets/stats_strip.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/featured_artisans_cubit.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/services_cubit.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/top_artisans_section.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -32,16 +35,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 // and change without touching anything else.
 class HomeTab extends StatefulWidget {
   final VoidCallback? onSeeAllServices;
-  final VoidCallback? onAvatarTap;
 
-  const HomeTab({super.key, this.onSeeAllServices, this.onAvatarTap});
+  const HomeTab({super.key, this.onSeeAllServices});
 
   @override
   State<HomeTab> createState() => _HomeTabState();
 }
 
 class _HomeTabState extends State<HomeTab> with RouteAware {
-  String _selectedLocation = 'Lagos, Nigeria';
+  String _selectedLocation = 'Abuja, Nigeria';
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   HomeFilter _filter = HomeFilter.empty;
@@ -69,15 +71,6 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
       }
     }
     return '$_timeGreeting!';
-  }
-
-  /// Returns up to 2 uppercase initials from a full name.
-  /// e.g. "Daniel Osei" → "DO", "Daniel" → "D", "" → "?"
-  String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty || parts.first.isEmpty) return '?';
-    if (parts.length == 1) return parts.first[0].toUpperCase();
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   List<ArtisanModel> _filteredArtisans(List<ArtisanModel> artisans) {
@@ -122,6 +115,14 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
   void didPopNext() {
     context.read<FeaturedArtisansCubit>().load();
     context.read<ServicesCubit>().load();
+    final authState = context.read<AuthCubit>().state;
+    if (authState is AuthAuthenticated) {
+      if (authState.user?.role == UserRole.artisan) {
+        context.read<ArtisanOrdersCubit>().load();
+      } else {
+        context.read<MyBookingsCubit>().load();
+      }
+    }
   }
 
   @override
@@ -134,6 +135,25 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
         : AppColors.surfaceLight;
     final primary = theme.colorScheme.primary;
     final authState = context.watch<AuthCubit>().state;
+    final isAuthenticated = authState is AuthAuthenticated;
+    final isArtisan =
+        isAuthenticated && authState.user?.role == UserRole.artisan;
+
+    List<BookingModel> activeBookings = const [];
+    if (isAuthenticated) {
+      if (isArtisan) {
+        final ordersState = context.watch<ArtisanOrdersCubit>().state;
+        if (ordersState is ArtisanOrdersLoaded) {
+          activeBookings = ordersState.orders;
+        }
+      } else {
+        final bookingsState = context.watch<MyBookingsCubit>().state;
+        if (bookingsState is MyBookingsLoaded) {
+          activeBookings = bookingsState.bookings;
+        }
+      }
+    }
+
     final artisanState = context.watch<FeaturedArtisansCubit>().state;
     // Watch ServicesCubit so the UI rebuilds when categories load.
     context.watch<ServicesCubit>();
@@ -150,102 +170,115 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     // SliverToBoxAdapter wraps a regular (non-sliver) widget so it can live
     // inside a CustomScrollView.
     return SafeArea(
-      child: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(
-            child: HomeHeader(
-              location: _selectedLocation,
-              greeting: _buildGreeting(authState),
-              avatarUrl: authState is AuthAuthenticated
-                  ? authState.user?.avatarUrl
-                  : null,
-              initials: _initials(
-                authState is AuthAuthenticated
-                    ? (authState.user?.name ?? '')
-                    : '',
-              ),
-              onLocationTap: _showLocationPicker,
-              onNotificationTap: () =>
-                  Navigator.of(context).pushNamed(AppRoutes.notifications),
-              onAvatarTap: widget.onAvatarTap ?? () {},
-              textColor: textColor,
-              primary: primary,
-              isDark: isDark,
-            ),
+      child: RefreshIndicator(
+        color: primary,
+        onRefresh: () async {
+          await Future.wait([
+            context.read<FeaturedArtisansCubit>().load(),
+            context.read<ServicesCubit>().load(),
+            if (isAuthenticated && isArtisan)
+              context.read<ArtisanOrdersCubit>().load(),
+            if (isAuthenticated && !isArtisan)
+              context.read<MyBookingsCubit>().load(),
+          ]);
+        },
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
           ),
-          SliverToBoxAdapter(
-            child: HomeSearchBar(
-              controller: _searchController,
-              surfaceColor: surfaceColor,
-              textColor: textColor,
-              primary: primary,
-              hasText: _searchQuery.isNotEmpty,
-              hasActiveFilter: _filter.isActive,
-              onChanged: (q) => setState(() => _searchQuery = q),
-              onSubmitted: () => Navigator.of(
-                context,
-              ).pushNamed(AppRoutes.searchResults, arguments: _searchQuery),
-              onFilterTap: _showFilterSheet,
-            ),
-          ),
-          SliverToBoxAdapter(child: AppGaps.h24),
-          SliverToBoxAdapter(
-            child: StatsStrip(
-              primary: primary,
-              textColor: textColor,
-              surfaceColor: surfaceColor,
-            ),
-          ),
-          if (!_isSearching) ...[
-            SliverToBoxAdapter(child: AppGaps.h24),
+          slivers: [
             SliverToBoxAdapter(
-              child: PromoBannerCarousel(primary: primary, isDark: isDark),
-            ),
-            SliverToBoxAdapter(child: AppGaps.h24),
-            SliverToBoxAdapter(
-              child: SectionHeader(
-                title: 'What do you need fixed?',
-                actionLabel: 'See all',
-                onAction: () => widget.onSeeAllServices?.call(),
+              child: HomeHeader(
+                location: _selectedLocation,
+                greeting: _buildGreeting(authState),
+                onLocationTap: _showLocationPicker,
+                onNotificationTap: () {
+                  if (authState is! AuthAuthenticated) {
+                    showGuestAuthSheet(
+                      context,
+                      title: 'Sign in for Notifications',
+                      message:
+                          'Create a free account or sign in to get updates on your bookings.',
+                    );
+                    return;
+                  }
+                  Navigator.of(context).pushNamed(AppRoutes.notifications);
+                },
                 textColor: textColor,
                 primary: primary,
-              ),
-            ),
-            SliverToBoxAdapter(child: AppGaps.h8),
-            SliverToBoxAdapter(
-              child: ServiceCategoryGrid(
-                primary: primary,
-                textColor: textColor,
-                surfaceColor: surfaceColor,
                 isDark: isDark,
               ),
             ),
-          ],
-          SliverToBoxAdapter(child: AppGaps.h24),
-          if (_isSearching)
-            ..._buildSearchResults(
-              featuredArtisans,
-              textColor,
-              surfaceColor,
-              primary,
-            )
-          else
-            ..._buildHomeContent(
-              featuredArtisans,
-              isLoadingArtisans,
-              textColor,
-              surfaceColor,
-              primary,
-              isDark,
+            SliverToBoxAdapter(
+              child: HomeSearchBar(
+                controller: _searchController,
+                surfaceColor: surfaceColor,
+                textColor: textColor,
+                primary: primary,
+                hasText: _searchQuery.isNotEmpty,
+                hasActiveFilter: _filter.isActive,
+                onChanged: (q) => setState(() => _searchQuery = q),
+                onSubmitted: () => Navigator.of(
+                  context,
+                ).pushNamed(AppRoutes.searchResults, arguments: _searchQuery),
+                onFilterTap: _showFilterSheet,
+              ),
             ),
-          // Extra bottom padding so content doesn't hide behind the nav bar.
-          // 📚 CONCEPT: MediaQuery.of(context).padding.bottom gives the safe-area
-          // inset (the notch/home indicator). We add 80 for the nav bar height.
-          SliverToBoxAdapter(
-            child: SizedBox(height: MediaQuery.of(context).padding.bottom + 80),
-          ),
-        ],
+            if (!_isSearching) ...[
+              if (activeBookings.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: ActionNeededBanner(
+                    bookings: activeBookings,
+                    isArtisan: isArtisan,
+                  ),
+                ),
+              SliverToBoxAdapter(child: AppGaps.h24),
+              SliverToBoxAdapter(
+                child: SectionHeader(
+                  title: 'What do you need fixed?',
+                  actionLabel: 'See all',
+                  onAction: () => widget.onSeeAllServices?.call(),
+                  textColor: textColor,
+                  primary: primary,
+                ),
+              ),
+              SliverToBoxAdapter(child: AppGaps.h8),
+              SliverToBoxAdapter(
+                child: ServiceCategoryGrid(
+                  primary: primary,
+                  textColor: textColor,
+                  surfaceColor: surfaceColor,
+                  isDark: isDark,
+                ),
+              ),
+            ],
+            SliverToBoxAdapter(child: AppGaps.h24),
+            if (_isSearching)
+              ..._buildSearchResults(
+                featuredArtisans,
+                textColor,
+                surfaceColor,
+                primary,
+              )
+            else
+              ..._buildHomeContent(
+                featuredArtisans,
+                isLoadingArtisans,
+                textColor,
+                surfaceColor,
+                primary,
+                isDark,
+              ),
+            // Extra bottom padding so content doesn't hide behind the nav bar.
+            // 📚 CONCEPT: MediaQuery.of(context).padding.bottom gives the safe-area
+            // inset (the notch/home indicator). We add 80 for the nav bar height.
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: MediaQuery.of(context).padding.bottom + 80,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -317,7 +350,7 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     return [
       SliverToBoxAdapter(
         child: SectionHeader(
-          title: 'Top-Rated Artisans',
+          title: 'Trusted Workers Near You',
           actionLabel: 'View all',
           onAction: () => Navigator.of(
             context,
@@ -342,14 +375,6 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
                 primary: primary,
                 isDark: isDark,
               ),
-      ),
-      SliverToBoxAdapter(child: AppGaps.h24),
-      SliverToBoxAdapter(
-        child: HowItWorks(
-          primary: primary,
-          textColor: textColor,
-          surfaceColor: surfaceColor,
-        ),
       ),
     ];
   }

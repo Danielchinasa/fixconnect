@@ -1,4 +1,5 @@
 import 'package:fix_connect_mobile/core/network/token_storage.dart';
+import 'package:fix_connect_mobile/core/utils/onboarding_prefs.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/dto/user_dto.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/repositories/auth_repository.dart';
@@ -19,6 +20,10 @@ class AuthAuthenticated extends AuthState {
 
   /// Null during mock/stub flows; populated once the real API is integrated.
   final UserEntity? user;
+}
+
+class AuthGuest extends AuthState {
+  const AuthGuest();
 }
 
 class AuthUnauthenticated extends AuthState {
@@ -42,16 +47,24 @@ class AuthCubit extends Cubit<AuthState> {
   final AuthRepository? _authRepository;
 
   /// Called once on app start to restore an existing session.
-  /// Emits [AuthAuthenticated] if a stored token is found, otherwise [AuthUnauthenticated].
+  /// Emits [AuthAuthenticated] if a stored token is found, [AuthGuest] if
+  /// onboarding was already seen, or [AuthUnauthenticated] on first launch.
   Future<void> init() async {
     final hasToken = await _tokenStorage.hasToken();
     if (!hasToken) {
-      emit(const AuthUnauthenticated());
+      final seen = await OnboardingPrefs.hasSeenOnboarding();
+      emit(seen ? const AuthGuest() : const AuthUnauthenticated());
       return;
     }
     final userJson = await _tokenStorage.getUser();
     final user = userJson != null ? UserDto.fromJson(userJson) : null;
     emit(AuthAuthenticated(user));
+  }
+
+  /// Enters guest browsing mode and marks onboarding as seen.
+  Future<void> continueAsGuest() async {
+    await OnboardingPrefs.markOnboardingSeen();
+    emit(const AuthGuest());
   }
 
   /// Call when login or OTP verification succeeds.
