@@ -26,6 +26,8 @@ class AppRoutes {
   // ── Feature pages ─────────────────────────────────────────────────────────────
   static const bookingFlow = '/booking-flow';
   static const bookingDetail = '/booking-detail';
+  static const escrowPayment = '/escrow-payment';
+  static const jobCompletion = '/job-completion';
   static const writeReview = '/write-review';
   static const notifications = '/notifications';
   static const searchResults = '/search-results';

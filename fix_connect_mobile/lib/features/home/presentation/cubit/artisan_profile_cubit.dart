@@ -1,6 +1,8 @@
 import 'package:fix_connect_mobile/core/errors/result.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
+import 'package:fix_connect_mobile/features/home/data/models/review_model.dart';
 import 'package:fix_connect_mobile/features/home/domain/repositories/artisans_repository.dart';
+import 'package:fix_connect_mobile/features/profile/domain/repositories/reviews_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // ── States ──────────────────────────────────────────────────────────────────
@@ -19,7 +21,8 @@ class ArtisanProfileLoading extends ArtisanProfileState {
 
 class ArtisanProfileLoaded extends ArtisanProfileState {
   final ArtisanModel artisan;
-  const ArtisanProfileLoaded(this.artisan);
+  final List<ReviewModel> reviews;
+  const ArtisanProfileLoaded(this.artisan, {this.reviews = const []});
 }
 
 class ArtisanProfileError extends ArtisanProfileState {
@@ -30,18 +33,31 @@ class ArtisanProfileError extends ArtisanProfileState {
 // ── Cubit ────────────────────────────────────────────────────────────────────
 
 class ArtisanProfileCubit extends Cubit<ArtisanProfileState> {
-  ArtisanProfileCubit(this._repository) : super(const ArtisanProfileInitial());
+  ArtisanProfileCubit(this._artisansRepository, this._reviewsRepository)
+    : super(const ArtisanProfileInitial());
 
-  final ArtisansRepository _repository;
+  final ArtisansRepository _artisansRepository;
+  final ReviewsRepository _reviewsRepository;
 
   Future<void> load(String id) async {
     emit(const ArtisanProfileLoading());
-    final result = await _repository.getById(id);
-    switch (result) {
-      case Ok(:final value):
-        emit(ArtisanProfileLoaded(value));
-      case Err(:final failure):
-        emit(ArtisanProfileError(failure.message));
+    final results = await Future.wait([
+      _artisansRepository.getById(id),
+      _reviewsRepository.getArtisanReviews(id),
+    ]);
+
+    final artisanResult = results[0] as Result<ArtisanModel>;
+    if (artisanResult case Err(:final failure)) {
+      emit(ArtisanProfileError(failure.message));
+      return;
     }
+    final artisan = (artisanResult as Ok<ArtisanModel>).value;
+
+    final reviewsResult = results[1] as Result<List<ReviewModel>>;
+    final reviews = reviewsResult is Ok<List<ReviewModel>>
+        ? (reviewsResult).value
+        : <ReviewModel>[];
+
+    emit(ArtisanProfileLoaded(artisan, reviews: reviews));
   }
 }

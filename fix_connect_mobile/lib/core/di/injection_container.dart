@@ -1,6 +1,7 @@
 import 'package:fix_connect_mobile/features/bookings/data/datasources/booking_remote_datasource.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/booking_cubit.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/artisan_orders_cubit.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/cubit/escrow_payment_cubit.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/my_bookings_cubit.dart';
 import 'package:fix_connect_mobile/core/constants/api_constants.dart';
 import 'package:fix_connect_mobile/core/network/api_client.dart';
@@ -196,7 +197,8 @@ Future<void> initDependencies() async {
   );
 
   sl.registerFactory<ArtisanProfileCubit>(
-    () => ArtisanProfileCubit(sl<ArtisansRepository>()),
+    () =>
+        ArtisanProfileCubit(sl<ArtisansRepository>(), sl<ReviewsRepository>()),
   );
 
   sl.registerFactory<MyArtisanProfileCubit>(
@@ -235,5 +237,9 @@ Future<void> initDependencies() async {
 
   sl.registerFactory<ArtisanOrdersCubit>(
     () => ArtisanOrdersCubit(sl<BookingRemoteDataSource>()),
+  );
+
+  sl.registerFactory<EscrowPaymentCubit>(
+    () => EscrowPaymentCubit(sl<BookingRemoteDataSource>()),
   );
 }

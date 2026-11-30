@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/core/constants/api_constants.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 
 /// Data Transfer Object for a user returned by the API.
@@ -30,7 +31,9 @@ class UserDto extends UserEntity {
       email: json['email'] as String,
       phone: (json['phone'] as String?) ?? '',
       role: _roleFromString(json['role'] as String? ?? 'customer'),
-      avatarUrl: json['avatarUrl'] as String? ?? json['avatar_url'] as String?,
+      avatarUrl: ApiConstants.resolveUrl(
+        json['avatarUrl'] as String? ?? json['avatar_url'] as String?,
+      ),
       isVerified: json['isVerified'] as bool? ?? false,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'] as String)
