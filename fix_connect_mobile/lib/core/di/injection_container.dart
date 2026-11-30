@@ -1,4 +1,5 @@
 import 'package:fix_connect_mobile/features/bookings/data/datasources/booking_remote_datasource.dart';
+import 'package:fix_connect_mobile/features/notifications/data/datasources/notifications_remote_datasource.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/booking_cubit.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/artisan_orders_cubit.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/escrow_payment_cubit.dart';
@@ -241,5 +242,10 @@ Future<void> initDependencies() async {
 
   sl.registerFactory<EscrowPaymentCubit>(
     () => EscrowPaymentCubit(sl<BookingRemoteDataSource>()),
+  );
+
+  // ── Notifications ─────────────────────────────────────────────────────────
+  sl.registerLazySingleton<NotificationsRemoteDataSource>(
+    () => NotificationsRemoteDataSourceImpl(sl<ApiClient>()),
   );
 }

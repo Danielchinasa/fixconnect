@@ -46,4 +46,29 @@ class NotificationModel {
     required this.time,
     this.isRead = false,
   });
+
+  factory NotificationModel.fromJson(Map<String, dynamic> json) {
+    final rawType = (json['type'] as String? ?? '').toLowerCase();
+    final type = switch (rawType) {
+      'payment' => NotificationType.payment,
+      'promo' => NotificationType.promo,
+      'review' || 'review_request' || 'reviewrequest' =>
+        NotificationType.reviewRequest,
+      'reminder' || 'booking_reminder' || 'bookingreminder' =>
+        NotificationType.bookingReminder,
+      _ => NotificationType.bookingConfirmed,
+    };
+
+    return NotificationModel(
+      id: json['id'] as String? ?? '',
+      type: type,
+      title: json['title'] as String? ?? '',
+      body: json['body'] as String? ?? '',
+      time: DateTime.tryParse(
+            (json['createdAt'] ?? json['sentAt']) as String? ?? '',
+          ) ??
+          DateTime.now(),
+      isRead: json['isRead'] as bool? ?? false,
+    );
+  }
 }

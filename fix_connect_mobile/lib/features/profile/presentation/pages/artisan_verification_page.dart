@@ -4,9 +4,13 @@ import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
+import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/errors/result.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/core/widgets/photo_options_sheet.dart';
+import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
+import 'package:fix_connect_mobile/features/home/domain/repositories/artisans_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -35,6 +39,8 @@ class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
   File? _idPhoto;
   File? _selfiePhoto;
   bool _isSubmitted = false;
+  bool _isVerified = false;
+  String? _rejectionReason;
   bool _isSubmitting = false;
 
   @override
@@ -53,6 +59,28 @@ class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
         _selectedIdType = savedType;
       }
     });
+
+    // Also sync live KYC status from GET /artisans/me
+    final result = await sl<ArtisansRepository>().getMyProfile();
+    if (!mounted) return;
+    if (result is Ok<ArtisanModel>) {
+      final kycStatus = result.value.kycStatus?.toUpperCase();
+      final idType = result.value.kycIdType;
+      setState(() {
+        if (kycStatus == 'VERIFIED' || result.value.isVerified) {
+          _isVerified = true;
+          _isSubmitted = false;
+        } else if (kycStatus == 'PENDING') {
+          _isSubmitted = true;
+        } else if (kycStatus == 'REJECTED') {
+          _isSubmitted = false;
+          _rejectionReason = result.value.kycRejectionReason;
+        }
+        if (idType != null && _idTypes.contains(idType)) {
+          _selectedIdType = idType;
+        }
+      });
+    }
   }
 
   Future<void> _pickPhoto({required bool isSelfie}) async {
@@ -159,8 +187,10 @@ class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
             Container(
               padding: EdgeInsets.all(AppSpacing.custom16),
               decoration: BoxDecoration(
-                color: _isSubmitted
+                color: (_isVerified || _isSubmitted)
                     ? AppColors.success.withValues(alpha: 0.12)
+                    : _rejectionReason != null
+                    ? AppColors.error.withValues(alpha: 0.12)
                     : AppColors.cyprus,
                 borderRadius: BorderRadius.circular(18),
               ),
@@ -170,16 +200,24 @@ class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: _isSubmitted
+                      color: (_isVerified || _isSubmitted)
                           ? AppColors.success.withValues(alpha: 0.2)
+                          : _rejectionReason != null
+                          ? AppColors.error.withValues(alpha: 0.2)
                           : AppColors.sand.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
-                      _isSubmitted
+                      (_isVerified || _isSubmitted)
                           ? Icons.verified_user_rounded
+                          : _rejectionReason != null
+                          ? Icons.error_outline_rounded
                           : Icons.badge_outlined,
-                      color: _isSubmitted ? AppColors.success : AppColors.sand,
+                      color: (_isVerified || _isSubmitted)
+                          ? AppColors.success
+                          : _rejectionReason != null
+                          ? AppColors.error
+                          : AppColors.sand,
                       size: 26,
                     ),
                   ),
@@ -189,20 +227,34 @@ class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _isSubmitted
+                          _isVerified
+                              ? 'ID Verified ✓'
+                              : _isSubmitted
                               ? 'Under Review'
+                              : _rejectionReason != null
+                              ? 'Verification Needs Attention'
                               : 'Get the Verified Badge',
                           style: AppTextStyles.bodyLargeBold(
-                            color: _isSubmitted ? textColor : Colors.white,
+                            color: (_isVerified ||
+                                    _isSubmitted ||
+                                    _rejectionReason != null)
+                                ? textColor
+                                : Colors.white,
                           ),
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          _isSubmitted
+                          _isVerified
+                              ? 'Your $_selectedIdType has been verified.'
+                              : _isSubmitted
                               ? 'You submitted your $_selectedIdType. We will notify you once approved.'
+                              : _rejectionReason != null
+                              ? _rejectionReason!
                               : 'Upload a clear photo of your ID so customers trust and book you faster.',
                           style: AppTextStyles.bodySmallRegular(
-                            color: _isSubmitted
+                            color: (_isVerified ||
+                                    _isSubmitted ||
+                                    _rejectionReason != null)
                                 ? textColor.withValues(alpha: 0.7)
                                 : AppColors.sand.withValues(alpha: 0.9),
                           ),
