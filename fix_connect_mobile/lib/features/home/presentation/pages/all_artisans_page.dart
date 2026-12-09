@@ -4,6 +4,7 @@ import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
+import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -47,7 +48,10 @@ class _AllArtisansPageState extends State<AllArtisansPage> {
         ? AppColors.darkBackground
         : AppColors.lightBackground;
 
-    final results = _filtered;
+    final results = ArtisanLocationHelper.prioritize(
+      _filtered,
+      ArtisanLocationHelper.resolveCustomerLocation(context),
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(

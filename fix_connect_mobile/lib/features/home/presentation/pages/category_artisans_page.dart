@@ -7,6 +7,7 @@ import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/data/models/service_category_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/category_artisans_cubit.dart';
+import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -73,8 +74,14 @@ class _CategoryArtisansViewState extends State<_CategoryArtisansView> {
         backgroundColor: bgColor,
         body: BlocBuilder<CategoryArtisansCubit, CategoryArtisansState>(
           builder: (context, state) {
+            final customerLoc = ArtisanLocationHelper.resolveCustomerLocation(
+              context,
+            );
             final artisans = state is CategoryArtisansLoaded
-                ? _filter(state.artisans)
+                ? ArtisanLocationHelper.prioritize(
+                    _filter(state.artisans),
+                    customerLoc,
+                  )
                 : <ArtisanModel>[];
 
             return CustomScrollView(

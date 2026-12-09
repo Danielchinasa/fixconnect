@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
@@ -14,7 +15,7 @@ class ArtisanWorkSamplesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final textColor = context.textColor;
     final surfaceColor = context.surfaceColor;
-    final primary = context.primary;
+    final primary = context.isDark ? AppColors.sand : context.primary;
 
     return Container(
       margin: EdgeInsets.symmetric(horizontal: AppSpacing.custom16),

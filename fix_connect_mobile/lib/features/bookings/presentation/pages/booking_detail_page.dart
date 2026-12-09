@@ -12,6 +12,7 @@ import 'package:fix_connect_mobile/core/widgets/sheet_handle.dart';
 import 'package:fix_connect_mobile/features/bookings/data/datasources/booking_remote_datasource.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/widgets/booking_actions_sheets.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/widgets/countdown_badge.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:flutter/material.dart';
@@ -54,9 +55,19 @@ class BookingDetailPage extends StatelessWidget {
       ),
       child: Scaffold(
         backgroundColor: bgColor,
-        // ── Floating footer (pendingConfirmation, cancellable, or reportable)
-        bottomNavigationBar: !isArtisanView &&
-                booking.status == BookingStatus.pendingConfirmation
+        // ── Floating footer (artisan actions, pendingConfirmation, cancellable, or reportable)
+        bottomNavigationBar: isArtisanView &&
+                (booking.status == BookingStatus.pending ||
+                    booking.status == BookingStatus.confirmed ||
+                    booking.status == BookingStatus.inProgress)
+            ? _ArtisanActionFooter(
+                booking: booking,
+                primary: primary,
+                textColor: textColor,
+                bgColor: bgColor,
+              )
+            : !isArtisanView &&
+                    booking.status == BookingStatus.pendingConfirmation
             ? _PendingConfirmationFooter(
                 booking: booking,
                 primary: primary,
@@ -209,6 +220,26 @@ class BookingDetailPage extends StatelessWidget {
             SliverToBoxAdapter(child: AppGaps.h16),
 
             // ── Person info (artisan for customer; customer for artisan) ──
+            if (booking.responseDeadline != null) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppSpacing.custom16,
+                  ),
+                  child: BookingCountdownBadge(
+                    deadline: booking.responseDeadline!,
+                    prefix: booking.status == BookingStatus.pending
+                        ? (isArtisanView
+                              ? 'Send quote within'
+                              : 'Awaiting artisan quote ·')
+                        : (isArtisanView
+                              ? 'Awaiting customer response ·'
+                              : 'Respond to quote within'),
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            ],
             SliverToBoxAdapter(
               child: isArtisanView
                   ? _CustomerSection(
@@ -225,6 +256,22 @@ class BookingDetailPage extends StatelessWidget {
                     ),
             ),
             SliverToBoxAdapter(child: const SizedBox(height: 12)),
+
+            // ── Work done (proof-of-work photos & completion note) ────────
+            if (booking.proofImageUrls.isNotEmpty ||
+                (booking.completionNote != null &&
+                    booking.completionNote!.isNotEmpty)) ...[
+              SliverToBoxAdapter(
+                child: _WorkDoneSection(
+                  proofImageUrls: booking.proofImageUrls,
+                  completionNote: booking.completionNote,
+                  surfaceColor: surfaceColor,
+                  textColor: textColor,
+                  primary: primary,
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            ],
 
             // ── What needs fixing ────────────────────────────────────────
             if (booking.serviceDescription != null &&
@@ -593,6 +640,8 @@ class _StatusTimeline extends StatelessWidget {
         return 4; // artisan done, awaiting customer confirmation
       case BookingStatus.completed:
         return 4; // done
+      case BookingStatus.disputed:
+        return 3; // reported while in progress / awaiting confirmation
       case BookingStatus.declined:
       case BookingStatus.cancelled:
         return 0; // terminal — header badge makes the state clear
@@ -687,44 +736,61 @@ class _ActionButtons extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: AppSpacing.custom16),
       child: Column(
         children: [
-          // ── Artisan view ─────────────────────────────────────────────
-          if (isArtisanView) ...[
-            if (booking.status == BookingStatus.pending) ...[
-              _FilledBtn(
-                label: 'Send Quote',
-                icon: Icons.request_quote_rounded,
-                color: primary,
-                onTap: () => _showSendQuoteSheet(context),
-              ),
-              AppGaps.h10,
-              _ActionBtn(
-                label: 'Decline Order',
-                icon: Icons.close_rounded,
-                color: AppColors.error,
-                onTap: () => _confirmDecline(context),
-              ),
-            ],
-            if (booking.status == BookingStatus.inProgress) ...[
-              _FilledBtn(
-                label: 'Mark Job as Complete',
-                icon: Icons.check_circle_rounded,
-                color: AppColors.secondary,
-                onTap: () => Navigator.of(
-                  context,
-                ).pushNamed(AppRoutes.jobCompletion, arguments: booking),
-              ),
-              AppGaps.h10,
-              _ActionBtn(
-                label: 'Raise a Dispute',
-                icon: Icons.flag_rounded,
-                color: AppColors.error,
-                onTap: () => showDisputeSheet(
-                  context,
-                  booking: booking,
-                  isArtisanView: isArtisanView,
+
+          if (booking.status == BookingStatus.disputed) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppColors.error.withValues(alpha: 0.35),
                 ),
               ),
-            ],
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.flag_rounded,
+                    color: AppColors.error,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Reported — Under Review',
+                          style: AppTextStyles.bodyMediumBold(
+                            color: AppColors.error,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Payment is safely frozen while our support team reviews this booking.',
+                          style: AppTextStyles.bodySmallRegular(
+                            color: textColor.withValues(alpha: 0.75),
+                          ),
+                        ),
+                        if (booking.statusReason != null &&
+                            booking.statusReason!.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'Reason: ${booking.statusReason}',
+                            style: AppTextStyles.bodySmallMedium(
+                              color: textColor.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            AppGaps.h10,
           ],
 
           // ── Customer view ────────────────────────────────────────────
@@ -776,6 +842,31 @@ class _ActionButtons extends StatelessWidget {
     );
   }
 
+  Future<void> _confirmStartJob(BuildContext context) async {
+    final confirmed = await showConfirmSheet(
+      context,
+      icon: Icons.play_arrow_rounded,
+      title: 'Start Job?',
+      message: 'This will mark the booking as In Progress.',
+      confirmLabel: 'Start Job',
+      confirmColor: primary,
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await sl<BookingRemoteDataSource>().startJob(bookingId: booking.id);
+      if (context.mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _confirmDecline(BuildContext context) async {
     final confirmed = await showConfirmSheet(
       context,
@@ -810,7 +901,7 @@ class _ActionButtons extends StatelessWidget {
           'You are agreeing to pay ${booking.totalPrice} for this job. '
           "You'll be taken to the secure payment page next.",
       confirmLabel: 'Accept & Pay',
-      confirmColor: AppColors.secondary,
+      confirmColor: AppColors.success,
     );
     if (confirmed != true || !context.mounted) return;
     try {
@@ -1385,6 +1476,100 @@ class _ActionBtn extends StatelessWidget {
   }
 }
 
+// ── Floating footer for artisan actions ───────────────────────────────────
+
+class _ArtisanActionFooter extends StatelessWidget {
+  final BookingModel booking;
+  final Color primary, textColor, bgColor;
+
+  const _ArtisanActionFooter({
+    required this.booking,
+    required this.primary,
+    required this.textColor,
+    required this.bgColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = _ActionButtons(
+      booking: booking,
+      primary: primary,
+      textColor: textColor,
+      isArtisanView: true,
+    );
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.custom16,
+        AppSpacing.custom12,
+        AppSpacing.custom16,
+        MediaQuery.of(context).padding.bottom + AppSpacing.custom12,
+      ),
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(
+          top: BorderSide(color: textColor.withValues(alpha: 0.08)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (booking.status == BookingStatus.pending) ...[
+            _FilledBtn(
+              label: 'Send Quote',
+              icon: Icons.request_quote_rounded,
+              color: primary,
+              onTap: () => actions._showSendQuoteSheet(context),
+            ),
+            AppGaps.h10,
+            _ActionBtn(
+              label: 'Decline Order',
+              icon: Icons.close_rounded,
+              color: AppColors.error,
+              onTap: () => actions._confirmDecline(context),
+            ),
+          ],
+          if (booking.status == BookingStatus.confirmed)
+            _FilledBtn(
+              label: 'Start Job',
+              icon: Icons.play_arrow_rounded,
+              color: primary,
+              onTap: () => actions._confirmStartJob(context),
+            ),
+          if (booking.status == BookingStatus.inProgress) ...[
+            _FilledBtn(
+              label: 'Mark Job as Complete',
+              icon: Icons.check_circle_rounded,
+              color: AppColors.secondary,
+              onTap: () => Navigator.of(
+                context,
+              ).pushNamed(AppRoutes.jobCompletion, arguments: booking),
+            ),
+            AppGaps.h10,
+            _ActionBtn(
+              label: 'Raise a Dispute',
+              icon: Icons.flag_rounded,
+              color: AppColors.error,
+              onTap: () => showDisputeSheet(
+                context,
+                booking: booking,
+                isArtisanView: true,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 // ── Floating footer for pending confirmation ────────────────────────────────
 
 class _StickyActionFooter extends StatelessWidget {
@@ -1708,6 +1893,155 @@ class _CircleBtn extends StatelessWidget {
           shape: BoxShape.circle,
         ),
         child: Icon(icon, color: color, size: 18),
+      ),
+    );
+  }
+}
+
+class _WorkDoneSection extends StatelessWidget {
+  final List<String> proofImageUrls;
+  final String? completionNote;
+  final Color surfaceColor, textColor, primary;
+
+  const _WorkDoneSection({
+    required this.proofImageUrls,
+    required this.completionNote,
+    required this.surfaceColor,
+    required this.textColor,
+    required this.primary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: 'Work Done',
+      surfaceColor: surfaceColor,
+      textColor: textColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (proofImageUrls.isNotEmpty)
+            SizedBox(
+              height: 120,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: proofImageUrls.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final url = proofImageUrls[index];
+                  return GestureDetector(
+                    onTap: () => _openPreview(context, index),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 120,
+                        height: 120,
+                        color: textColor.withValues(alpha: 0.06),
+                        child: Image.network(
+                          url,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (_, child, progress) {
+                            if (progress == null) return child;
+                            return Center(
+                              child: SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: primary,
+                                ),
+                              ),
+                            );
+                          },
+                          errorBuilder: (_, __, ___) => Center(
+                            child: Icon(
+                              Icons.broken_image_outlined,
+                              color: textColor.withValues(alpha: 0.4),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          if (proofImageUrls.isNotEmpty &&
+              completionNote != null &&
+              completionNote!.isNotEmpty)
+            const SizedBox(height: 12),
+          if (completionNote != null && completionNote!.isNotEmpty)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.secondary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.task_alt_rounded,
+                    color: AppColors.secondary,
+                    size: 18,
+                  ),
+                ),
+                SizedBox(width: AppSpacing.custom12),
+                Expanded(
+                  child: Text(
+                    completionNote!,
+                    style: AppTextStyles.bodyMediumMedium(color: textColor),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _openPreview(BuildContext context, int initialIndex) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogContext) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: PageController(initialPage: initialIndex),
+              itemCount: proofImageUrls.length,
+              itemBuilder: (_, index) => InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4,
+                child: Center(
+                  child: Image.network(
+                    proofImageUrls[index],
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.broken_image_outlined,
+                      color: Colors.white54,
+                      size: 48,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: MediaQuery.of(dialogContext).padding.top + 12,
+              right: 16,
+              child: IconButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

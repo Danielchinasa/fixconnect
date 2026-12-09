@@ -65,7 +65,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
     String role = 'CUSTOMER',
   }) async {
-    final response = await _api.post<Map<String, dynamic>>(
+    await _api.post<Map<String, dynamic>>(
       ApiConstants.signup,
       data: {
         'firstName': firstName,
@@ -75,12 +75,6 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         'password': password,
         'role': role.toUpperCase(),
       },
-    );
-    final data = response.data!;
-    // Persist tokens so the subsequent OTP-verify call can use them.
-    await _tokenStorage.saveTokens(
-      accessToken: data['accessToken'] as String,
-      refreshToken: data['refreshToken'] as String,
     );
   }
 

@@ -117,21 +117,30 @@ class _ConfirmSheetBody extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: confirmColor,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: Text(
-                    confirmLabel,
-                    style: AppTextStyles.bodyMediumMedium(color: Colors.white),
-                  ),
+                child: Builder(
+                  builder: (context) {
+                    final fgColor =
+                        ThemeData.estimateBrightnessForColor(confirmColor) ==
+                            Brightness.light
+                        ? AppColors.cyprus
+                        : Colors.white;
+                    return ElevatedButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: confirmColor,
+                        foregroundColor: fgColor,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      child: Text(
+                        confirmLabel,
+                        style: AppTextStyles.bodyMediumSemibold(color: fgColor),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],

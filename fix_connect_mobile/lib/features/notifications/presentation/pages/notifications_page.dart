@@ -2,6 +2,7 @@ import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/notifications/notification_badge_controller.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/features/notifications/data/datasources/notifications_remote_datasource.dart';
 import 'package:fix_connect_mobile/features/notifications/data/models/notification_model.dart';
@@ -33,6 +34,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     });
     try {
       final list = await sl<NotificationsRemoteDataSource>().getNotifications();
+      NotificationBadgeController.instance.syncFromList(list);
       if (!mounted) return;
       setState(() {
         _notifications = list;
@@ -55,6 +57,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         n.isRead = true;
       }
     });
+    NotificationBadgeController.instance.syncFromList(_notifications);
     try {
       await sl<NotificationsRemoteDataSource>().markAllRead();
     } catch (_) {}
@@ -64,6 +67,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     setState(
       () => _notifications.firstWhere((n) => n.id == id).isRead = true,
     );
+    NotificationBadgeController.instance.syncFromList(_notifications);
     try {
       await sl<NotificationsRemoteDataSource>().markRead(id);
     } catch (_) {}

@@ -28,6 +28,9 @@ enum BookingStatus {
 
   /// Customer confirmed — job complete, escrow released.
   completed,
+
+  /// Booking was reported and is under admin review (payment frozen).
+  disputed,
 }
 
 extension BookingStatusExtension on BookingStatus {
@@ -49,6 +52,8 @@ extension BookingStatusExtension on BookingStatus {
         return 'Confirm Job Done';
       case BookingStatus.completed:
         return 'Done';
+      case BookingStatus.disputed:
+        return 'Under Review';
     }
   }
 
@@ -70,6 +75,8 @@ extension BookingStatusExtension on BookingStatus {
         return const Color(0xFFF59E0B);
       case BookingStatus.completed:
         return const Color(0xFF22C55E);
+      case BookingStatus.disputed:
+        return const Color(0xFFDC2626);
     }
   }
 
@@ -91,6 +98,8 @@ extension BookingStatusExtension on BookingStatus {
         return Icons.hourglass_bottom_rounded;
       case BookingStatus.completed:
         return Icons.task_alt_rounded;
+      case BookingStatus.disputed:
+        return Icons.flag_rounded;
     }
   }
 
@@ -145,7 +154,8 @@ class BookingModel {
   final String totalPrice;
   final BookingStatus status;
   final String? notes; // nullable — notes are optional
-  final DateTime? updatedAt; // used for 24h auto-release countdown
+  final DateTime? createdAt;
+  final DateTime? updatedAt; // used for 24h auto-release & quote countdown
   final List<String> imageUrls;
   final List<String> proofImageUrls;
   final String? completionNote;
@@ -169,6 +179,7 @@ class BookingModel {
     required this.totalPrice,
     required this.status,
     this.notes,
+    this.createdAt,
     this.updatedAt,
     this.imageUrls = const [],
     this.proofImageUrls = const [],
@@ -251,12 +262,24 @@ class BookingModel {
       totalPrice: _formatPrice(json['totalAmount'] ?? json['quotedPrice']),
       status: status,
       notes: json['notes'] as String?,
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
       imageUrls: _parseUrls(json['imageUrls']),
       proofImageUrls: _parseUrls(json['proofImageUrls']),
       completionNote: json['completionNote'] as String?,
       statusReason: json['statusReason'] as String?,
     );
+  }
+
+  /// Deadline for the current pending action (24h to quote, 24h to accept).
+  DateTime? get responseDeadline {
+    if (status == BookingStatus.pending) {
+      return (createdAt ?? updatedAt)?.add(const Duration(hours: 24));
+    }
+    if (status == BookingStatus.quoteSent) {
+      return (updatedAt ?? createdAt)?.add(const Duration(hours: 24));
+    }
+    return null;
   }
 
   static List<String> _parseUrls(dynamic raw) {
@@ -302,6 +325,8 @@ class BookingModel {
         return BookingStatus.pendingConfirmation;
       case 'completed':
         return BookingStatus.completed;
+      case 'disputed':
+        return BookingStatus.disputed;
       default:
         return BookingStatus.pending;
     }

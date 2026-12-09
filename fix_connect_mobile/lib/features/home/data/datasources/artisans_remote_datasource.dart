@@ -1,6 +1,8 @@
+import 'package:dio/dio.dart';
 import 'package:fix_connect_mobile/core/constants/api_constants.dart';
 import 'package:fix_connect_mobile/core/errors/exceptions.dart';
 import 'package:fix_connect_mobile/core/network/api_client.dart';
+import 'package:fix_connect_mobile/features/earnings/data/models/earnings_models.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 
 abstract interface class ArtisansRemoteDataSource {
@@ -24,6 +26,48 @@ abstract interface class ArtisansRemoteDataSource {
 
   /// Returns all artisans via GET /artisans.
   Future<List<ArtisanModel>> getAll();
+
+  /// Returns server-computed earnings via GET /artisans/earnings.
+  Future<ArtisanEarnings> getEarnings();
+
+  /// Returns saved payout bank account via GET /artisans/payout-account.
+  Future<PayoutBankAccount> getPayoutAccount();
+
+  /// Saves/updates payout bank account via PUT /artisans/payout-account.
+  Future<PayoutBankAccount> upsertPayoutAccount({
+    required String bankName,
+    required String accountNumber,
+    required String accountName,
+    String? bankCode,
+  });
+
+  /// Resolves a bank account holder name via GET /payments/resolve-account.
+  Future<String> resolveBankAccount({
+    required String bankCode,
+    required String accountNumber,
+  });
+
+  /// Lists withdrawal history via GET /artisans/withdrawals.
+  Future<List<WithdrawalRecord>> getWithdrawals();
+
+  /// Requests a withdrawal via POST /artisans/withdrawals.
+  Future<WithdrawalRecord> requestWithdrawal(double amount);
+
+  /// Submits KYC documents via POST /artisans/kyc (multipart/form-data).
+  Future<Map<String, dynamic>> submitKyc({
+    required String idType,
+    required String idPhotoPath,
+    required String selfiePhotoPath,
+  });
+
+  /// Uploads a portfolio work sample via POST /artisans/work-samples.
+  Future<WorkSampleItem> addWorkSample({
+    required String imagePath,
+    String? caption,
+  });
+
+  /// Deletes a portfolio work sample via DELETE /artisans/work-samples/:sampleId.
+  Future<void> removeWorkSample(String sampleId);
 }
 
 class ArtisansRemoteDataSourceImpl implements ArtisansRemoteDataSource {
@@ -117,6 +161,137 @@ class ArtisansRemoteDataSourceImpl implements ArtisansRemoteDataSource {
   Future<List<ArtisanModel>> getAll() async {
     final response = await _api.get<dynamic>(ApiConstants.artisans);
     return _parseArtisansList(response.data);
+  }
+
+  @override
+  Future<ArtisanEarnings> getEarnings() async {
+    final response = await _api.get<Map<String, dynamic>>(
+      ApiConstants.artisanEarnings,
+    );
+    final data = response.data;
+    if (data == null) throw const ServerException(message: 'Empty response');
+    return ArtisanEarnings.fromJson(data);
+  }
+
+  @override
+  Future<PayoutBankAccount> getPayoutAccount() async {
+    final response = await _api.get<Map<String, dynamic>>(
+      ApiConstants.artisanPayoutAccount,
+    );
+    final data = response.data;
+    if (data == null) {
+      return const PayoutBankAccount(
+        bankName: '',
+        bankCode: null,
+        accountNumber: '',
+        accountName: '',
+      );
+    }
+    return PayoutBankAccount.fromJson(data);
+  }
+
+  @override
+  Future<PayoutBankAccount> upsertPayoutAccount({
+    required String bankName,
+    required String accountNumber,
+    required String accountName,
+    String? bankCode,
+  }) async {
+    final response = await _api.put<Map<String, dynamic>>(
+      ApiConstants.artisanPayoutAccount,
+      data: {
+        'bankName': bankName,
+        'accountNumber': accountNumber,
+        'accountName': accountName,
+        if (bankCode != null && bankCode.isNotEmpty) 'bankCode': bankCode,
+      },
+    );
+    final data = response.data;
+    if (data == null) throw const ServerException(message: 'Empty response');
+    return PayoutBankAccount.fromJson(data);
+  }
+
+  @override
+  Future<String> resolveBankAccount({
+    required String bankCode,
+    required String accountNumber,
+  }) async {
+    final response = await _api.get<Map<String, dynamic>>(
+      ApiConstants.resolveAccount,
+      queryParameters: {
+        'bankCode': bankCode,
+        'accountNumber': accountNumber,
+      },
+    );
+    final name = response.data?['accountName'] as String? ?? '';
+    if (name.isEmpty) {
+      throw const ServerException(message: 'Could not resolve account name');
+    }
+    return name;
+  }
+
+  @override
+  Future<List<WithdrawalRecord>> getWithdrawals() async {
+    final response = await _api.get<dynamic>(ApiConstants.artisanWithdrawals);
+    final body = response.data;
+    if (body is! List) return const [];
+    return body
+        .whereType<Map<String, dynamic>>()
+        .map(WithdrawalRecord.fromJson)
+        .toList();
+  }
+
+  @override
+  Future<WithdrawalRecord> requestWithdrawal(double amount) async {
+    final response = await _api.post<Map<String, dynamic>>(
+      ApiConstants.artisanWithdrawals,
+      data: {'amount': amount},
+    );
+    final data = response.data;
+    if (data == null) throw const ServerException(message: 'Empty response');
+    return WithdrawalRecord.fromJson(data);
+  }
+
+  @override
+  Future<Map<String, dynamic>> submitKyc({
+    required String idType,
+    required String idPhotoPath,
+    required String selfiePhotoPath,
+  }) async {
+    final formData = FormData.fromMap({
+      'idType': idType,
+      'idPhoto': await MultipartFile.fromFile(idPhotoPath),
+      'selfiePhoto': await MultipartFile.fromFile(selfiePhotoPath),
+    });
+    final response = await _api.post<Map<String, dynamic>>(
+      ApiConstants.artisanKyc,
+      data: formData,
+    );
+    return response.data ?? const {};
+  }
+
+  @override
+  Future<WorkSampleItem> addWorkSample({
+    required String imagePath,
+    String? caption,
+  }) async {
+    final formData = FormData.fromMap({
+      'image': await MultipartFile.fromFile(imagePath),
+      if (caption != null && caption.trim().isNotEmpty)
+        'caption': caption.trim(),
+    });
+    final response = await _api.post<Map<String, dynamic>>(
+      ApiConstants.artisanWorkSamples,
+      data: formData,
+    );
+    final data = response.data;
+    if (data == null) throw const ServerException(message: 'Empty response');
+    return WorkSampleItem.fromJson(data);
+  }
+
+  @override
+  Future<void> removeWorkSample(String sampleId) async {
+    await _api.delete<dynamic>('${ApiConstants.artisanWorkSamples}/$sampleId');
   }
 
   List<ArtisanModel> _parseArtisansList(dynamic body) {

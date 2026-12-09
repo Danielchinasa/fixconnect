@@ -175,65 +175,74 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
 
     showModalBottomSheet<void>(
       context: context,
+      isDismissible: false,
+      enableDrag: false,
       backgroundColor: bgColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppColors.secondary.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 40),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: AppColors.secondary.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_circle_rounded,
+                  color: AppColors.secondary,
+                  size: 32,
+                ),
               ),
-              child: const Icon(
-                Icons.check_circle_rounded,
-                color: AppColors.secondary,
-                size: 32,
+              AppGaps.h16,
+              Text(
+                'Request Sent!',
+                style: AppTextStyles.header4Bold(color: textColor),
               ),
-            ),
-            AppGaps.h16,
-            Text(
-              'Request Sent!',
-              style: AppTextStyles.header4Bold(color: textColor),
-            ),
-            AppGaps.h8,
-            Text(
-              '${widget.artisan.name.split(' ').first} will review your request and send you a price quote. You\'ll be notified as soon as they respond.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMediumRegular(
-                color: textColor.withValues(alpha: 0.65),
+              AppGaps.h8,
+              Text(
+                '${widget.artisan.name.split(' ').first} will review your request and send you a price quote. You\'ll be notified as soon as they respond.',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodyMediumRegular(
+                  color: textColor.withValues(alpha: 0.65),
+                ),
               ),
-            ),
-            const SizedBox(height: 28),
-            ButtonPrimary(
-              text: 'View My Bookings',
-              bgColor: primary,
-              onTap: () {
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  AppRoutes.home,
-                  (r) => false,
-                  arguments: 2,
-                );
-              },
-            ),
-            AppGaps.h10,
-            ButtonPrimary(
-              text: 'Back to Artisan',
-              bgColor: context.surfaceColor,
-              textColor: primary,
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pop(context);
-              },
-            ),
-          ],
+              const SizedBox(height: 28),
+              ButtonPrimary(
+                text: 'Go to My Bookings',
+                bgColor: primary,
+                onTap: () {
+                  Navigator.pushNamedAndRemoveUntil(
+                    context,
+                    AppRoutes.home,
+                    (r) => false,
+                    arguments: 2,
+                  );
+                },
+              ),
+              AppGaps.h10,
+              ButtonPrimary(
+                text: 'Go to Home',
+                bgColor: context.surfaceColor,
+                textColor: primary,
+                onTap: () {
+                  Navigator.pushNamedAndRemoveUntil(
+                    context,
+                    AppRoutes.home,
+                    (r) => false,
+                    arguments: 0,
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

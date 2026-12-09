@@ -8,6 +8,7 @@ class HomeBottomNav extends StatelessWidget {
   final Color primary;
   final bool isDark;
   final bool isArtisanMode;
+  final Set<int> badgeIndices;
 
   const HomeBottomNav({
     super.key,
@@ -16,6 +17,7 @@ class HomeBottomNav extends StatelessWidget {
     required this.primary,
     required this.isDark,
     this.isArtisanMode = false,
+    this.badgeIndices = const {},
   });
 
   static const _customerItems = [
@@ -90,6 +92,7 @@ class HomeBottomNav extends StatelessWidget {
               return _NavButton(
                 item: item,
                 isActive: isActive,
+                hasBadge: badgeIndices.contains(i),
                 primary: primary,
                 inactiveColor: inactiveColor,
                 onTap: () => onTap(i),
@@ -105,6 +108,7 @@ class HomeBottomNav extends StatelessWidget {
 class _NavButton extends StatelessWidget {
   final _NavItem item;
   final bool isActive;
+  final bool hasBadge;
   final Color primary;
   final Color inactiveColor;
   final VoidCallback onTap;
@@ -112,6 +116,7 @@ class _NavButton extends StatelessWidget {
   const _NavButton({
     required this.item,
     required this.isActive,
+    this.hasBadge = false,
     required this.primary,
     required this.inactiveColor,
     required this.onTap,
@@ -132,10 +137,28 @@ class _NavButton extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              isActive ? item.activeIcon : item.icon,
-              color: isActive ? primary : inactiveColor,
-              size: 24,
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  isActive ? item.activeIcon : item.icon,
+                  color: isActive ? primary : inactiveColor,
+                  size: 24,
+                ),
+                if (hasBadge)
+                  Positioned(
+                    right: -3,
+                    top: -2,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppColors.error,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 2),
             Text(

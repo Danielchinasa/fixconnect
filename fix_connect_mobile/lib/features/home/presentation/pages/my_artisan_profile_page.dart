@@ -3,6 +3,7 @@ import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
+import 'package:fix_connect_mobile/core/widgets/photo_options_sheet.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/my_artisan_profile_cubit.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/services_cubit.dart';
@@ -11,6 +12,7 @@ import 'package:fix_connect_mobile/features/home/presentation/pages/manage_artis
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 
 class MyArtisanProfilePage extends StatelessWidget {
   const MyArtisanProfilePage({super.key});
@@ -244,6 +246,22 @@ class _MyArtisanProfileViewState extends State<_MyArtisanProfileView> {
                         textColor: textColor,
                         surfaceColor: surfaceColor,
                         isDark: isDark,
+                        onEdit: () => _openScheduleSheet(context, artisan),
+                      ),
+                    ),
+                    SliverToBoxAdapter(child: AppGaps.h16),
+
+                    // ── Work samples / portfolio ─────────────────────────────
+                    SliverToBoxAdapter(
+                      child: _WorkSamplesCard(
+                        artisan: artisan,
+                        primary: accent,
+                        textColor: textColor,
+                        surfaceColor: surfaceColor,
+                        onAdd: () => _addWorkSample(context),
+                        onDelete: (sampleId) => context
+                            .read<MyArtisanProfileCubit>()
+                            .removeWorkSample(sampleId),
                       ),
                     ),
 
@@ -260,6 +278,27 @@ class _MyArtisanProfileViewState extends State<_MyArtisanProfileView> {
         ),
       ),
     );
+  }
+
+  Future<void> _addWorkSample(BuildContext context) async {
+    final cubit = context.read<MyArtisanProfileCubit>();
+    final choice = await showPhotoOptionsSheet(
+      context,
+      isDark: context.isDark,
+      primary: context.primary,
+      title: 'Add Work Sample',
+      showRemove: false,
+    );
+    if (choice == null || !context.mounted) return;
+    final source = choice == PhotoOptionResult.camera
+        ? ImageSource.camera
+        : ImageSource.gallery;
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      imageQuality: 85,
+    );
+    if (picked == null || !context.mounted) return;
+    await cubit.addWorkSample(imagePath: picked.path);
   }
 
   void _openEditSheet(BuildContext context, ArtisanModel artisan) {
@@ -290,6 +329,231 @@ class _MyArtisanProfileViewState extends State<_MyArtisanProfileView> {
         child: ManageArtisanCategoriesSheet(artisan: artisan),
       ),
     );
+  }
+
+  Future<void> _openScheduleSheet(
+    BuildContext context,
+    ArtisanModel artisan,
+  ) async {
+    const days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    const defaultHours = '8:00 AM - 6:00 PM';
+
+    final enabled = <String, bool>{
+      for (final d in days)
+        d: artisan.weeklySchedule.isEmpty
+            ? d != 'Sunday'
+            : artisan.weeklySchedule[d] != null,
+    };
+    final ctrls = <String, TextEditingController>{
+      for (final d in days)
+        d: TextEditingController(
+          text: artisan.weeklySchedule[d] ?? defaultHours,
+        ),
+    };
+
+    final cubit = context.read<MyArtisanProfileCubit>();
+    final textColor = context.textColor;
+    final surfaceColor = context.surfaceColor;
+    final primary = context.primary;
+    final accent = context.isDark ? AppColors.sand : primary;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.bgColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            14,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: textColor.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Working Days & Hours',
+                  style: AppTextStyles.header4Bold(color: textColor),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Turn on the days you work and set your hours.',
+                  style: AppTextStyles.bodySmallRegular(
+                    color: textColor.withValues(alpha: 0.6),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preset in const [
+                      '8:00 AM - 6:00 PM',
+                      '9:00 AM - 5:00 PM',
+                      '7:00 AM - 7:00 PM',
+                    ])
+                      GestureDetector(
+                        onTap: () {
+                          setSheetState(() {
+                            for (final d in days) {
+                              if (enabled[d] == true) {
+                                ctrls[d]!.text = preset;
+                              }
+                            }
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            'All open: $preset',
+                            style: AppTextStyles.bodySmallMedium(color: accent),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                ...days.map((day) {
+                  final isOpen = enabled[day] ?? false;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: surfaceColor,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Switch.adaptive(
+                            value: isOpen,
+                            activeTrackColor: AppColors.success,
+                            onChanged: (v) =>
+                                setSheetState(() => enabled[day] = v),
+                          ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 86,
+                            child: Text(
+                              day,
+                              style: AppTextStyles.bodyMediumSemibold(
+                                color: isOpen
+                                    ? textColor
+                                    : textColor.withValues(alpha: 0.4),
+                              ),
+                            ),
+                          ),
+                          if (isOpen)
+                            Expanded(
+                              child: TextField(
+                                controller: ctrls[day],
+                                style: AppTextStyles.bodySmallRegular(
+                                  color: textColor,
+                                ),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: BorderSide(
+                                      color: textColor.withValues(alpha: 0.15),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            Expanded(
+                              child: Text(
+                                'Closed',
+                                style: AppTextStyles.bodySmallRegular(
+                                  color: textColor.withValues(alpha: 0.4),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      final schedule = <String, String?>{
+                        for (final d in days)
+                          d: (enabled[d] == true)
+                              ? (ctrls[d]!.text.trim().isEmpty
+                                    ? defaultHours
+                                    : ctrls[d]!.text.trim())
+                              : null,
+                      };
+                      Navigator.pop(ctx);
+                      cubit.updateProfile({'weeklySchedule': schedule});
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      'Save Schedule',
+                      style: AppTextStyles.bodyMediumBold(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    for (final c in ctrls.values) {
+      c.dispose();
+    }
   }
 }
 
@@ -832,6 +1096,7 @@ class _ScheduleCard extends StatelessWidget {
   final Color textColor;
   final Color surfaceColor;
   final bool isDark;
+  final VoidCallback onEdit;
 
   const _ScheduleCard({
     required this.artisan,
@@ -839,6 +1104,7 @@ class _ScheduleCard extends StatelessWidget {
     required this.textColor,
     required this.surfaceColor,
     required this.isDark,
+    required this.onEdit,
   });
 
   static const _days = [
@@ -854,7 +1120,6 @@ class _ScheduleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final schedule = artisan.weeklySchedule;
-    if (schedule.isEmpty) return const SizedBox.shrink();
 
     return _SectionCard(
       title: 'Weekly Schedule',
@@ -863,8 +1128,17 @@ class _ScheduleCard extends StatelessWidget {
       textColor: textColor,
       surfaceColor: surfaceColor,
       isDark: isDark,
-      child: Column(
-        children: _days.map((day) {
+      actionLabel: 'Set Hours',
+      onAction: onEdit,
+      child: schedule.isEmpty
+          ? Text(
+              'No working hours set yet. Tap Set Hours to add your availability.',
+              style: AppTextStyles.bodySmallRegular(
+                color: textColor.withValues(alpha: 0.5),
+              ),
+            )
+          : Column(
+              children: _days.map((day) {
           final hours = schedule[day];
           final isOpen = hours != null;
           return Padding(
@@ -957,6 +1231,125 @@ class _ErrorView extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _WorkSamplesCard extends StatelessWidget {
+  final ArtisanModel artisan;
+  final Color primary;
+  final Color textColor;
+  final Color surfaceColor;
+  final VoidCallback onAdd;
+  final ValueChanged<String> onDelete;
+
+  const _WorkSamplesCard({
+    required this.artisan,
+    required this.primary,
+    required this.textColor,
+    required this.surfaceColor,
+    required this.onAdd,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final samples = artisan.workSamples;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.photo_library_outlined, size: 18, color: primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Work Samples (${samples.length}/10)',
+                  style: AppTextStyles.bodyLargeBold(color: textColor),
+                ),
+              ),
+              if (samples.length < 10)
+                TextButton.icon(
+                  onPressed: onAdd,
+                  icon: Icon(Icons.add_a_photo_outlined, size: 16, color: primary),
+                  label: Text(
+                    'Add',
+                    style: AppTextStyles.bodySmallSemibold(color: primary),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (samples.isEmpty)
+            Text(
+              'No work samples yet. Upload photos of your completed jobs.',
+              style: AppTextStyles.bodyMediumRegular(
+                color: textColor.withValues(alpha: 0.45),
+              ),
+            )
+          else
+            SizedBox(
+              height: 112,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: samples.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (_, i) {
+                  final sample = samples[i];
+                  return Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.network(
+                          sample.imageUrl,
+                          width: 112,
+                          height: 112,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 112,
+                            height: 112,
+                            color: textColor.withValues(alpha: 0.08),
+                            child: Icon(
+                              Icons.broken_image_outlined,
+                              color: textColor.withValues(alpha: 0.4),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: GestureDetector(
+                          onTap: () => onDelete(sample.id),
+                          child: Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.65),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+        ],
       ),
     );
   }

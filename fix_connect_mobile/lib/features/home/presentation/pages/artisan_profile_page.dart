@@ -3,9 +3,12 @@ import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
+import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/cubit/my_bookings_cubit.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/data/models/review_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/artisan_profile_cubit.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan/artisan_about_section.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan/artisan_booking_bar.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan/artisan_reviews_section.dart';
@@ -27,8 +30,15 @@ class ArtisanProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => sl<ArtisanProfileCubit>()..load(artisan.id),
+    final isAuthenticated =
+        context.read<AuthCubit>().state is AuthAuthenticated;
+
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => sl<ArtisanProfileCubit>()..load(artisan.id)),
+        if (isAuthenticated)
+          BlocProvider(create: (_) => sl<MyBookingsCubit>()..load()),
+      ],
       child: _ArtisanProfileView(artisan: artisan),
     );
   }
@@ -93,6 +103,7 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
     final textColor = context.textColor;
     final surfaceColor = context.surfaceColor;
     final primary = context.primary;
+    final accent = isDark ? AppColors.sand : primary;
 
     return BlocBuilder<ArtisanProfileCubit, ArtisanProfileState>(
       builder: (context, state) {
@@ -142,7 +153,7 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
                                   SizedBox(width: AppSpacing.custom6),
                                   Icon(
                                     Icons.verified_rounded,
-                                    color: primary,
+                                    color: accent,
                                     size: AppSpacing.custom18,
                                   ),
                                 ],
@@ -190,7 +201,7 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
                         reviewCount: reviews.length,
                         textColor: textColor,
                         surfaceColor: surfaceColor,
-                        primary: primary,
+                        primary: accent,
                       ),
                     ),
                     SliverToBoxAdapter(
@@ -201,7 +212,7 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
                         artisan: artisan,
                         textColor: textColor,
                         surfaceColor: surfaceColor,
-                        primary: primary,
+                        primary: accent,
                       ),
                     ),
                     SliverToBoxAdapter(
@@ -248,11 +259,33 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
                   ),
               ],
             ),
-            bottomNavigationBar: ArtisanBookingBar(artisan: artisan),
+            bottomNavigationBar: _buildBookingBar(context, artisan),
           ),
         );
       },
     );
+  }
+
+  Widget _buildBookingBar(BuildContext context, ArtisanModel artisan) {
+    final isAuthenticated =
+        context.watch<AuthCubit>().state is AuthAuthenticated;
+    BookingModel? activeBooking;
+    if (isAuthenticated) {
+      final bookingsState = context.watch<MyBookingsCubit>().state;
+      if (bookingsState is MyBookingsLoaded) {
+        for (final b in bookingsState.bookings) {
+          final isOpen =
+              b.status != BookingStatus.completed &&
+              b.status != BookingStatus.cancelled &&
+              b.status != BookingStatus.declined;
+          if (b.artisanId == artisan.id && isOpen) {
+            activeBooking = b;
+            break;
+          }
+        }
+      }
+    }
+    return ArtisanBookingBar(artisan: artisan, activeBooking: activeBooking);
   }
 }
 

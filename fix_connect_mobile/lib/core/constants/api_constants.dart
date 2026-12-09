@@ -54,9 +54,18 @@ class ApiConstants {
   static const artisans = '/artisans';
   static const artisanCategories = '/artisans/categories';
   static const featuredArtisans = '/artisans/featured';
+  static const artisanPayoutAccount = '/artisans/payout-account';
+  static const artisanEarnings = '/artisans/earnings';
+  static const artisanWithdrawals = '/artisans/withdrawals';
+  static const artisanKyc = '/artisans/kyc';
+  static const artisanWorkSamples = '/artisans/work-samples';
+
+  // ── Payments ────────────────────────────────────────────────────────────────
+  static const resolveAccount = '/payments/resolve-account';
 
   // ── Notifications ───────────────────────────────────────────────────────────
   static const notifications = '/notifications';
+  static const deviceToken = '/notifications/device-token';
 
   // ── Reviews ─────────────────────────────────────────────────────────────────
   static const reviews = '/reviews';

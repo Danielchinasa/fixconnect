@@ -1,19 +1,20 @@
-import 'dart:convert';
-
 import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
+import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/errors/result.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/core/widgets/sheet_handle.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/artisan_orders_cubit.dart';
+import 'package:fix_connect_mobile/features/earnings/data/models/earnings_models.dart';
+import 'package:fix_connect_mobile/features/home/domain/repositories/artisans_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class ArtisanEarningsPage extends StatefulWidget {
   const ArtisanEarningsPage({super.key});
@@ -23,56 +24,51 @@ class ArtisanEarningsPage extends StatefulWidget {
 }
 
 class _ArtisanEarningsPageState extends State<ArtisanEarningsPage> {
-  static const _bankKey = 'artisan_payout_bank';
-  static const _withdrawalsKey = 'artisan_withdrawals';
+  static const Map<String, String> _bankCodes = {
+    'OPay': '999992',
+    'PalmPay': '999991',
+    'Kuda': '50211',
+    'GTBank': '058',
+    'Access Bank': '044',
+    'Zenith Bank': '057',
+    'First Bank': '011',
+    'UBA': '033',
+  };
 
-  _PayoutBank? _bank;
-  List<_WithdrawalRecord> _withdrawals = [];
+  ArtisanEarnings? _earnings;
+  PayoutBankAccount? _bank;
+  List<WithdrawalRecord> _withdrawals = [];
 
   @override
   void initState() {
     super.initState();
-    _loadLocalPayoutData();
+    _loadData();
   }
 
-  Future<void> _loadLocalPayoutData() async {
-    final prefs = await SharedPreferences.getInstance();
-    final bankRaw = prefs.getString(_bankKey);
-    final withdrawalsRaw = prefs.getStringList(_withdrawalsKey) ?? const [];
-
+  Future<void> _loadData() async {
+    final repo = sl<ArtisansRepository>();
+    final results = await Future.wait([
+      repo.getEarnings(),
+      repo.getPayoutAccount(),
+      repo.getWithdrawals(),
+    ]);
     if (!mounted) return;
     setState(() {
-      if (bankRaw != null) {
-        _bank = _PayoutBank.fromJson(
-          jsonDecode(bankRaw) as Map<String, dynamic>,
-        );
+      final earningsRes = results[0] as Result<ArtisanEarnings>;
+      if (earningsRes is Ok<ArtisanEarnings>) {
+        _earnings = earningsRes.value;
       }
-      _withdrawals = withdrawalsRaw
-          .map(
-            (e) => _WithdrawalRecord.fromJson(
-              jsonDecode(e) as Map<String, dynamic>,
-            ),
-          )
-          .toList();
+      final bankRes = results[1] as Result<PayoutBankAccount>;
+      if (bankRes is Ok<PayoutBankAccount> && bankRes.value.isConfigured) {
+        _bank = bankRes.value;
+      } else if (bankRes is Ok<PayoutBankAccount>) {
+        _bank = null;
+      }
+      final withdrawalsRes = results[2] as Result<List<WithdrawalRecord>>;
+      if (withdrawalsRes is Ok<List<WithdrawalRecord>>) {
+        _withdrawals = withdrawalsRes.value;
+      }
     });
-  }
-
-  Future<void> _saveBank(_PayoutBank bank) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_bankKey, jsonEncode(bank.toJson()));
-    if (!mounted) return;
-    setState(() => _bank = bank);
-  }
-
-  Future<void> _addWithdrawal(_WithdrawalRecord record) async {
-    final updated = [record, ..._withdrawals];
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
-      _withdrawalsKey,
-      updated.map((w) => jsonEncode(w.toJson())).toList(),
-    );
-    if (!mounted) return;
-    setState(() => _withdrawals = updated);
   }
 
   double _parsePrice(String raw) {
@@ -100,6 +96,8 @@ class _ArtisanEarningsPageState extends State<ArtisanEarningsPage> {
     String selectedBank = _bank?.bankName ?? banks.first;
     final accountNoCtrl = TextEditingController(text: _bank?.accountNumber);
     final accountNameCtrl = TextEditingController(text: _bank?.accountName);
+    bool isResolving = false;
+    bool isSaving = false;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -192,6 +190,55 @@ class _ArtisanEarningsPageState extends State<ArtisanEarningsPage> {
                         borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide.none,
                       ),
+                      suffixIcon: TextButton(
+                        onPressed: isResolving
+                            ? null
+                            : () async {
+                                final num = accountNoCtrl.text.trim();
+                                final code = _bankCodes[selectedBank];
+                                if (num.length != 10 || code == null) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Enter a 10-digit account number first.',
+                                      ),
+                                      backgroundColor: AppColors.error,
+                                    ),
+                                  );
+                                  return;
+                                }
+                                setSheetState(() => isResolving = true);
+                                final res = await sl<ArtisansRepository>()
+                                    .resolveBankAccount(
+                                      bankCode: code,
+                                      accountNumber: num,
+                                    );
+                                if (!ctx.mounted) return;
+                                setSheetState(() => isResolving = false);
+                                if (res is Ok<String>) {
+                                  accountNameCtrl.text = res.value;
+                                } else if (res is Err<String>) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    SnackBar(
+                                      content: Text(res.failure.message),
+                                      backgroundColor: AppColors.error,
+                                    ),
+                                  );
+                                }
+                              },
+                        child: isResolving
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(
+                                'Verify',
+                                style: AppTextStyles.bodySmallBold(
+                                  color: primary,
+                                ),
+                              ),
+                      ),
                     ),
                   ),
                   AppGaps.h10,
@@ -213,6 +260,7 @@ class _ArtisanEarningsPageState extends State<ArtisanEarningsPage> {
                   ButtonPrimary(
                     text: 'Save Bank Account',
                     bgColor: primary,
+                    isLoading: isSaving,
                     onTap: () async {
                       final num = accountNoCtrl.text.trim();
                       final name = accountNameCtrl.text.trim();
@@ -227,15 +275,29 @@ class _ArtisanEarningsPageState extends State<ArtisanEarningsPage> {
                         );
                         return;
                       }
+                      setSheetState(() => isSaving = true);
+                      final res = await sl<ArtisansRepository>()
+                          .upsertPayoutAccount(
+                            bankName: selectedBank,
+                            accountNumber: num,
+                            accountName: name,
+                            bankCode: _bankCodes[selectedBank],
+                          );
+                      if (!ctx.mounted) return;
+                      setSheetState(() => isSaving = false);
+                      if (res is Err<PayoutBankAccount>) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(
+                            content: Text(res.failure.message),
+                            backgroundColor: AppColors.error,
+                          ),
+                        );
+                        return;
+                      }
+                      final saved = (res as Ok<PayoutBankAccount>).value;
                       Navigator.pop(ctx);
-                      await _saveBank(
-                        _PayoutBank(
-                          bankName: selectedBank,
-                          accountNumber: num,
-                          accountName: name,
-                        ),
-                      );
                       if (!mounted) return;
+                      setState(() => _bank = saved);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
@@ -369,44 +431,49 @@ class _ArtisanEarningsPageState extends State<ArtisanEarningsPage> {
                   ),
                 ),
                 AppGaps.h24,
-                ButtonPrimary(
-                  text: 'Request Withdrawal',
-                  bgColor: primary,
-                  onTap: () async {
-                    final entered =
-                        double.tryParse(amountCtrl.text.trim()) ?? 0;
-                    if (entered <= 0 || entered > available) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
+                  ButtonPrimary(
+                    text: 'Request Withdrawal',
+                    bgColor: primary,
+                    onTap: () async {
+                      final entered =
+                          double.tryParse(amountCtrl.text.trim()) ?? 0;
+                      if (entered <= 0 || entered > available) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Enter an amount between ₦1 and ${_formatNaira(available)}.',
+                            ),
+                            backgroundColor: AppColors.error,
+                          ),
+                        );
+                        return;
+                      }
+                      final res = await sl<ArtisansRepository>()
+                          .requestWithdrawal(entered);
+                      if (!ctx.mounted) return;
+                      if (res is Err<WithdrawalRecord>) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(
+                            content: Text(res.failure.message),
+                            backgroundColor: AppColors.error,
+                          ),
+                        );
+                        return;
+                      }
+                      Navigator.pop(ctx);
+                      await _loadData();
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            'Enter an amount between ₦1 and ${_formatNaira(available)}.',
+                            'Withdrawal of ${_formatNaira(entered)} requested!',
+                            style: const TextStyle(color: Colors.white),
                           ),
-                          backgroundColor: AppColors.error,
+                          backgroundColor: AppColors.cyprus,
                         ),
                       );
-                      return;
-                    }
-                    Navigator.pop(ctx);
-                    await _addWithdrawal(
-                      _WithdrawalRecord(
-                        amount: entered,
-                        bankName: _bank!.bankName,
-                        accountNumber: _bank!.accountNumber,
-                        createdAt: DateTime.now(),
-                      ),
-                    );
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Withdrawal of ${_formatNaira(entered)} requested!',
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                        backgroundColor: AppColors.cyprus,
-                      ),
-                    );
-                  },
-                ),
+                    },
+                  ),
               ],
             ),
           ),
@@ -442,26 +509,34 @@ class _ArtisanEarningsPageState extends State<ArtisanEarningsPage> {
               )
               .toList();
 
-          final totalEarned = completedOrders.fold<double>(
-            0,
-            (sum, b) => sum + _parsePrice(b.totalPrice),
-          );
-          final pendingEscrow = pendingEscrowOrders.fold<double>(
-            0,
-            (sum, b) => sum + _parsePrice(b.totalPrice),
-          );
+          final totalEarned =
+              _earnings?.totalEarned ??
+              completedOrders.fold<double>(
+                0,
+                (sum, b) => sum + _parsePrice(b.totalPrice),
+              );
+          final pendingEscrow =
+              _earnings?.pendingEscrow ??
+              pendingEscrowOrders.fold<double>(
+                0,
+                (sum, b) => sum + _parsePrice(b.totalPrice),
+              );
           final totalWithdrawn = _withdrawals.fold<double>(
             0,
             (sum, w) => sum + w.amount,
           );
-          final available = (totalEarned - totalWithdrawn).clamp(
-            0.0,
-            double.infinity,
-          );
+          final available =
+              _earnings?.availableBalance ??
+              (totalEarned - totalWithdrawn).clamp(0.0, double.infinity);
 
           return RefreshIndicator(
             color: primary,
-            onRefresh: () => context.read<ArtisanOrdersCubit>().load(),
+            onRefresh: () async {
+              await Future.wait([
+                _loadData(),
+                context.read<ArtisanOrdersCubit>().load(),
+              ]);
+            },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
@@ -671,9 +746,14 @@ class _ArtisanEarningsPageState extends State<ArtisanEarningsPage> {
                                 ),
                               ),
                               Text(
-                                'Requested',
+                                w.status,
                                 style: AppTextStyles.bodySmallMedium(
-                                  color: const Color(0xFFF59E0B),
+                                  color: switch (w.status) {
+                                    'COMPLETED' => AppColors.success,
+                                    'FAILED' => AppColors.error,
+                                    'PROCESSING' => primary,
+                                    _ => const Color(0xFFF59E0B),
+                                  },
                                 ),
                               ),
                             ],
@@ -820,58 +900,4 @@ class _MiniStat extends StatelessWidget {
       ],
     );
   }
-}
-
-class _PayoutBank {
-  final String bankName;
-  final String accountNumber;
-  final String accountName;
-
-  const _PayoutBank({
-    required this.bankName,
-    required this.accountNumber,
-    required this.accountName,
-  });
-
-  Map<String, dynamic> toJson() => {
-    'bankName': bankName,
-    'accountNumber': accountNumber,
-    'accountName': accountName,
-  };
-
-  factory _PayoutBank.fromJson(Map<String, dynamic> json) => _PayoutBank(
-    bankName: json['bankName'] as String? ?? '',
-    accountNumber: json['accountNumber'] as String? ?? '',
-    accountName: json['accountName'] as String? ?? '',
-  );
-}
-
-class _WithdrawalRecord {
-  final double amount;
-  final String bankName;
-  final String accountNumber;
-  final DateTime createdAt;
-
-  const _WithdrawalRecord({
-    required this.amount,
-    required this.bankName,
-    required this.accountNumber,
-    required this.createdAt,
-  });
-
-  Map<String, dynamic> toJson() => {
-    'amount': amount,
-    'bankName': bankName,
-    'accountNumber': accountNumber,
-    'createdAt': createdAt.toIso8601String(),
-  };
-
-  factory _WithdrawalRecord.fromJson(Map<String, dynamic> json) =>
-      _WithdrawalRecord(
-        amount: (json['amount'] as num?)?.toDouble() ?? 0,
-        bankName: json['bankName'] as String? ?? '',
-        accountNumber: json['accountNumber'] as String? ?? '',
-        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-            DateTime.now(),
-      );
 }

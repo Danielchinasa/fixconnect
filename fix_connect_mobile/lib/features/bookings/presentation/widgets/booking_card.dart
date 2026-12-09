@@ -2,6 +2,7 @@ import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/widgets/countdown_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -161,6 +162,17 @@ class BookingCard extends StatelessWidget {
                   ),
                 ],
               ),
+
+              if (booking.responseDeadline != null) ...[
+                SizedBox(height: AppSpacing.custom10),
+                BookingCountdownBadge(
+                  deadline: booking.responseDeadline!,
+                  compact: true,
+                  prefix: status == BookingStatus.pending
+                      ? 'Awaiting quote ·'
+                      : 'Respond within',
+                ),
+              ],
 
               // Action row: Cancel / Report / View
               if (_canCancel || _canReport) ...[
