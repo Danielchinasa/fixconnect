@@ -196,6 +196,9 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     final isLoadingArtisans =
         artisanState is FeaturedArtisansInitial ||
         artisanState is FeaturedArtisansLoading;
+    final artisansError = artisanState is FeaturedArtisansError
+        ? artisanState.message
+        : null;
 
     // 📚 CONCEPT: CustomScrollView + Slivers
     // A CustomScrollView lets you mix scrollable "slivers" (slices of scroll) —
@@ -299,6 +302,7 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
               ..._buildHomeContent(
                 featuredArtisans,
                 isLoadingArtisans,
+                artisansError,
                 textColor,
                 surfaceColor,
                 primary,
@@ -377,6 +381,7 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
   List<Widget> _buildHomeContent(
     List<ArtisanModel> artisans,
     bool isLoading,
+    String? errorMessage,
     Color textColor,
     Color surfaceColor,
     Color primary,
@@ -398,8 +403,20 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
       SliverToBoxAdapter(
         child: isLoading
             ? _buildArtisansShimmer(surfaceColor, isDark)
+            : errorMessage != null && artisans.isEmpty
+            ? _buildArtisansOfflineCard(
+                surfaceColor: surfaceColor,
+                textColor: textColor,
+                primary: primary,
+                isOffline: true,
+              )
             : artisans.isEmpty
-            ? const SizedBox.shrink()
+            ? _buildArtisansOfflineCard(
+                surfaceColor: surfaceColor,
+                textColor: textColor,
+                primary: primary,
+                isOffline: false,
+              )
             : TopArtisansSection(
                 artisans: artisans,
                 surfaceColor: surfaceColor,
@@ -412,6 +429,84 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
               ),
       ),
     ];
+  }
+
+  Widget _buildArtisansOfflineCard({
+    required Color surfaceColor,
+    required Color textColor,
+    required Color primary,
+    required bool isOffline,
+  }) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(AppSpacing.custom16),
+        border: Border.all(
+          color: textColor.withValues(alpha: 0.08),
+        ),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              isOffline
+                  ? Icons.wifi_off_rounded
+                  : Icons.engineering_outlined,
+              color: primary,
+              size: 24,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            isOffline
+                ? 'Unable to load nearby workers'
+                : 'No workers available right now',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.bodyMediumBold(color: textColor),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isOffline
+                ? 'Please check your internet connection and try again to see trusted workers near you.'
+                : 'Pull down to refresh or check back shortly.',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.bodySmallRegular(
+              color: textColor.withValues(alpha: 0.65),
+            ),
+          ),
+          if (isOffline) ...[
+            AppGaps.h16,
+            FilledButton.icon(
+              onPressed: () {
+                context.read<FeaturedArtisansCubit>().load();
+                context.read<ServicesCubit>().load();
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Try Again'),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   /// Skeleton loading placeholder shown while featured artisans are fetching.

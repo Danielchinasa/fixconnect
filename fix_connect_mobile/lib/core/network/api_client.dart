@@ -245,7 +245,7 @@ class _PrettyDioLogger extends Interceptor {
         '  │  $ms',
       )
       ..writeln('│')
-      ..writeln('│ Body: ${_pretty(response.data)}')
+      ..writeln('│ Body: ${_pretty(_sanitize(response.data))}')
       ..write('└$_h');
 
     debugPrint(buf.toString());

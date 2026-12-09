@@ -31,4 +31,14 @@ class ServiceCategoryModel {
           : null,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    if (iconSvg != null) 'iconSvg': iconSvg,
+    if (description != null) 'description': description,
+    'isActive': isActive,
+    if (artisanCount != null) 'artisanCount': artisanCount,
+    if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+  };
 }

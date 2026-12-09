@@ -64,9 +64,14 @@ class _ServicesAllPageState extends State<ServicesAllPage>
 
         return Scaffold(
           backgroundColor: theme.scaffoldBackgroundColor,
-          body: CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
+          body: RefreshIndicator(
+            color: primary,
+            onRefresh: () => context.read<ServicesCubit>().load(),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              slivers: [
               // ── Gradient App Bar ────────────────────────────────────────
               SliverAppBar(
                 pinned: true,
@@ -112,27 +117,75 @@ class _ServicesAllPageState extends State<ServicesAllPage>
                 )
               else if (state is ServicesError)
                 SliverFillRemaining(
+                  hasScrollBody: false,
                   child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Could not load services',
-                          style: AppTextStyles.bodyMediumRegular(
-                            color: textColor.withOpacity(0.6),
-                          ),
+                    child: Container(
+                      margin: EdgeInsets.symmetric(
+                        horizontal: AppSpacing.custom24,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 28,
+                      ),
+                      decoration: BoxDecoration(
+                        color: surfaceColor,
+                        borderRadius: BorderRadius.circular(AppSpacing.custom20),
+                        border: Border.all(
+                          color: textColor.withValues(alpha: 0.08),
                         ),
-                        AppGaps.h8,
-                        GestureDetector(
-                          onTap: () => context.read<ServicesCubit>().load(),
-                          child: Text(
-                            'Retry',
-                            style: AppTextStyles.bodyMediumSemibold(
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: primary.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.wifi_off_rounded,
                               color: primary,
+                              size: 28,
                             ),
                           ),
-                        ),
-                      ],
+                          AppGaps.h16,
+                          Text(
+                            'Unable to load services',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.bodyLargeBold(
+                              color: textColor,
+                            ),
+                          ),
+                          AppGaps.h8,
+                          Text(
+                            'Please check your internet connection and try again.',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.bodySmallRegular(
+                              color: textColor.withValues(alpha: 0.65),
+                            ),
+                          ),
+                          AppGaps.h16,
+                          FilledButton.icon(
+                            onPressed: () =>
+                                context.read<ServicesCubit>().load(),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: primary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 22,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: const Text('Try Again'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 )
@@ -187,7 +240,8 @@ class _ServicesAllPageState extends State<ServicesAllPage>
               ],
             ],
           ),
-        );
+        ),
+      );
       },
     );
   }
@@ -514,6 +568,7 @@ class _ServiceCardContent extends StatelessWidget {
         padding: EdgeInsets.all(AppSpacing.custom16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // Icon bubble
             Container(
@@ -527,7 +582,7 @@ class _ServiceCardContent extends StatelessWidget {
                 child: _CardIcon(iconSvg: cat.iconSvg, categoryName: cat.name),
               ),
             ),
-            const Spacer(),
+            const SizedBox(height: 14),
             // Service name
             Text(
               cat.name,
