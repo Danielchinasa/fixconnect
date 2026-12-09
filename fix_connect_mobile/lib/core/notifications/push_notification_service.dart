@@ -34,7 +34,12 @@ class PushNotificationService {
     if (_initialized) return;
     try {
       if (Platform.isIOS) {
-        await Firebase.initializeApp(options: _iosOptionsForFlavor());
+        final iosOpts = _iosOptionsForFlavor();
+        if (iosOpts != null) {
+          await Firebase.initializeApp(options: iosOpts);
+        } else {
+          await Firebase.initializeApp();
+        }
       } else {
         await Firebase.initializeApp();
       }
@@ -280,10 +285,14 @@ class PushNotificationService {
     }
   }
 
-  static FirebaseOptions _iosOptionsForFlavor() {
+  static FirebaseOptions? _iosOptionsForFlavor() {
+    // ignore: do_not_use_environment
+    const apiKey = String.fromEnvironment('FIREBASE_IOS_API_KEY');
+    if (apiKey.isEmpty) return null;
+
     if (AppConfig.isArtisan) {
-      return const FirebaseOptions(
-        apiKey: 'AIzaSyCOdY7k4VNRWr9NDZ6wKemRSu7AYX-I7h8',
+      return FirebaseOptions(
+        apiKey: apiKey,
         appId: '1:789405951611:ios:c2e30a22c9c391e73fe4de',
         messagingSenderId: '789405951611',
         projectId: 'fixconnect-451e5',
@@ -291,8 +300,8 @@ class PushNotificationService {
         iosBundleId: 'com.example.fixConnectMobile.artisan',
       );
     }
-    return const FirebaseOptions(
-      apiKey: 'AIzaSyCOdY7k4VNRWr9NDZ6wKemRSu7AYX-I7h8',
+    return FirebaseOptions(
+      apiKey: apiKey,
       appId: '1:789405951611:ios:399e5aa22cea299f3fe4de',
       messagingSenderId: '789405951611',
       projectId: 'fixconnect-451e5',

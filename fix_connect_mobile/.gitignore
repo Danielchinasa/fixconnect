@@ -74,3 +74,14 @@ app.*.map.json
 # System files
 *.log
 *.DS_Store
+
+# Secrets & Firebase config
+.env
+.env.*
+*.jks
+*.p8
+*.p12
+*.pem
+**/google-services.json
+**/GoogleService-Info*.plist
+*firebase-adminsdk*.json

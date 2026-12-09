@@ -8,7 +8,7 @@ class FlutterwaveConfig {
   // ignore: do_not_use_environment
   static const publicKey = String.fromEnvironment(
     'FLW_PUBLIC_KEY',
-    defaultValue: 'FLWPUBK_TEST-cf6ff7200481390ecd35b83daa8dd0bf-X',
+    defaultValue: '',
   );
 
   /// Redirect URL shown after payment on Flutterwave's end.
