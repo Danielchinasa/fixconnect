@@ -14,7 +14,6 @@ import 'package:fix_connect_mobile/features/home/domain/repositories/artisans_re
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class ArtisanVerificationPage extends StatefulWidget {
   const ArtisanVerificationPage({super.key});
@@ -25,8 +24,6 @@ class ArtisanVerificationPage extends StatefulWidget {
 }
 
 class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
-  static const _statusKey = 'artisan_kyc_status';
-  static const _idTypeKey = 'artisan_kyc_id_type';
   static const _idTypes = [
     'NIN Slip / Card',
     "Voter's Card",
@@ -50,17 +47,7 @@ class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
   }
 
   Future<void> _loadSavedStatus() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _isSubmitted = prefs.getString(_statusKey) == 'submitted';
-      final savedType = prefs.getString(_idTypeKey);
-      if (savedType != null && _idTypes.contains(savedType)) {
-        _selectedIdType = savedType;
-      }
-    });
-
-    // Also sync live KYC status from GET /artisans/me
+    // Sync live KYC status from GET /artisans/me
     final result = await sl<ArtisansRepository>().getMyProfile();
     if (!mounted) return;
     if (result is Ok<ArtisanModel>) {
@@ -75,6 +62,9 @@ class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
         } else if (kycStatus == 'REJECTED') {
           _isSubmitted = false;
           _rejectionReason = result.value.kycRejectionReason;
+        } else {
+          _isSubmitted = false;
+          _isVerified = false;
         }
         if (idType != null && _idTypes.contains(idType)) {
           _selectedIdType = idType;
@@ -120,14 +110,28 @@ class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
     }
 
     setState(() => _isSubmitting = true);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_statusKey, 'submitted');
-    await prefs.setString(_idTypeKey, _selectedIdType);
+    final res = await sl<ArtisansRepository>().submitKyc(
+      idType: _selectedIdType,
+      idPhotoPath: _idPhoto!.path,
+      selfiePhotoPath: _selfiePhoto!.path,
+    );
 
     if (!mounted) return;
+    if (res is Err<Map<String, dynamic>>) {
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res.failure.message),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _isSubmitting = false;
       _isSubmitted = true;
+      _rejectionReason = null;
     });
 
     ScaffoldMessenger.of(context).showSnackBar(

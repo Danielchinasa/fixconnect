@@ -6,6 +6,10 @@ abstract interface class NotificationsRemoteDataSource {
   Future<List<NotificationModel>> getNotifications();
   Future<void> markRead(String id);
   Future<void> markAllRead();
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+  });
 }
 
 class NotificationsRemoteDataSourceImpl
@@ -41,5 +45,16 @@ class NotificationsRemoteDataSourceImpl
   @override
   Future<void> markAllRead() async {
     await _api.patch<dynamic>('${ApiConstants.notifications}/read-all');
+  }
+
+  @override
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+  }) async {
+    await _api.post<dynamic>(
+      ApiConstants.deviceToken,
+      data: {'token': token, 'platform': platform},
+    );
   }
 }

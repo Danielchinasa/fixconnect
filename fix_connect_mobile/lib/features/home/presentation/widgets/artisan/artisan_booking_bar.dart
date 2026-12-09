@@ -4,21 +4,28 @@ import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/core/widgets/guest_auth_prompt.dart';
+import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-/// The sticky bottom bar with the Book Now button.
+/// The sticky bottom bar with the Book Now (or View Active Booking) button.
 class ArtisanBookingBar extends StatelessWidget {
   final ArtisanModel artisan;
+  final BookingModel? activeBooking;
 
-  const ArtisanBookingBar({super.key, required this.artisan});
+  const ArtisanBookingBar({
+    super.key,
+    required this.artisan,
+    this.activeBooking,
+  });
 
   @override
   Widget build(BuildContext context) {
     final primary = context.primary;
     final isDark = context.isDark;
+    final hasActive = activeBooking != null;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -38,10 +45,16 @@ class ArtisanBookingBar extends StatelessWidget {
         ],
       ),
       child: ButtonPrimary(
-        text: 'Book Now',
+        text: hasActive ? 'View Active Booking' : 'Book Now',
         bgColor: primary,
         textColor: Colors.white,
         onTap: () {
+          if (hasActive) {
+            Navigator.of(
+              context,
+            ).pushNamed(AppRoutes.bookingDetail, arguments: activeBooking);
+            return;
+          }
           final isAuthenticated =
               context.read<AuthCubit>().state is AuthAuthenticated;
           if (!isAuthenticated) {
@@ -50,6 +63,8 @@ class ArtisanBookingBar extends StatelessWidget {
               title: 'Sign in to book ${artisan.name}',
               message:
                   'Create a free account in 1 minute so the artisan can send you a price and you can pay safely.',
+              pendingRoute: AppRoutes.bookingFlow,
+              pendingArguments: artisan,
             );
             return;
           }
@@ -57,8 +72,8 @@ class ArtisanBookingBar extends StatelessWidget {
             context,
           ).pushNamed(AppRoutes.bookingFlow, arguments: artisan);
         },
-        trailing: const Icon(
-          Icons.calendar_month_rounded,
+        trailing: Icon(
+          hasActive ? Icons.receipt_long_rounded : Icons.calendar_month_rounded,
           color: Colors.white,
           size: 18,
         ),

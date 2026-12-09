@@ -25,10 +25,10 @@ class ProfileCircleIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final iconColor = isCollapsed
         ? (isDark ? AppColors.darkText : AppColors.lightText)
-        : Theme.of(context).colorScheme.primary;
+        : Colors.white;
     final bgColor = isCollapsed
         ? Colors.transparent
-        : Colors.black.withOpacity(0.22);
+        : Colors.white.withValues(alpha: 0.18);
 
     return GestureDetector(
       onTap: onTap,

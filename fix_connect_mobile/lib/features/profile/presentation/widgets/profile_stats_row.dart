@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fix_connect_mobile/features/profile/presentation/cubit/stats_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 
 /// The three-stat row (Bookings / Reviews / Rating) on UserProfilePage.
 class ProfileStatsRow extends StatelessWidget {
@@ -20,7 +21,7 @@ class ProfileStatsRow extends StatelessWidget {
     final user = context.read<AuthCubit>().state is AuthAuthenticated
         ? (context.read<AuthCubit>().state as AuthAuthenticated).user
         : null;
-    final isArtisan = user?.role == 'Artisan';
+    final isArtisan = user?.role == UserRole.artisan;
 
     return BlocBuilder<StatsCubit, StatsState>(
       builder: (context, state) {

@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:fix_connect_mobile/core/errors/failures.dart';
 import 'package:fix_connect_mobile/core/errors/result.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/login_usecase.dart';
@@ -58,6 +59,16 @@ final class LoginFailure extends LoginState {
   List<Object?> get props => [message];
 }
 
+final class LoginEmailNotVerified extends LoginState {
+  const LoginEmailNotVerified({required this.email, required this.message});
+
+  final String email;
+  final String message;
+
+  @override
+  List<Object?> get props => [email, message];
+}
+
 // ── BLoC ──────────────────────────────────────────────────────────────────────
 
 /// Handles the login form submission.
@@ -86,7 +97,15 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
       case Ok(:final value):
         emit(LoginSuccess(value));
       case Err(:final failure):
-        emit(LoginFailure(failure.message));
+        if (failure is ServerFailure &&
+            failure.statusCode == 401 &&
+            failure.message.toLowerCase().contains('not verified')) {
+          emit(
+            LoginEmailNotVerified(email: event.email, message: failure.message),
+          );
+        } else {
+          emit(LoginFailure(failure.message));
+        }
     }
   }
 }

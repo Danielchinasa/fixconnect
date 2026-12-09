@@ -177,38 +177,22 @@ class ArtisanCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                if (artisan.completedJobs > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${artisan.completedJobs} jobs',
-                      style: AppTextStyles.bodySmallMedium(color: priceColor),
-                    ),
-                  )
-                else if (artisan.isOnline)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'Available',
-                      style: AppTextStyles.bodySmallMedium(
-                        color: AppColors.success,
-                      ),
-                    ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
                   ),
+                  decoration: BoxDecoration(
+                    color: primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    artisan.completedJobs == 1
+                        ? '1 job'
+                        : '${artisan.completedJobs} jobs',
+                    style: AppTextStyles.bodySmallMedium(color: priceColor),
+                  ),
+                ),
               ],
             ),
 

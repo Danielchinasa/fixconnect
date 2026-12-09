@@ -2,6 +2,7 @@ import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/data/models/otp_args.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/login_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -98,6 +99,26 @@ class _LoginPageState extends State<LoginPage> {
             return;
           }
           context.read<AuthCubit>().logIn(state.user);
+        } else if (state is LoginEmailNotVerified) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  state.message,
+                  style: const TextStyle(color: Colors.white),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.primary,
+              ),
+            );
+          Navigator.of(context).pushNamed(
+            AppRoutes.otp,
+            arguments: OtpArgs(
+              email: state.email,
+              source: OtpSource.login,
+              role: AppConfig.isArtisan ? UserRole.artisan : UserRole.customer,
+            ),
+          );
         } else if (state is LoginFailure) {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()

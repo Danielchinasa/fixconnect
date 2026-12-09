@@ -8,6 +8,7 @@ import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/domain/repositories/artisans_repository.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan_list_tile.dart';
+import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -80,7 +81,10 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
 
     switch (_sort) {
       case _Sort.relevance:
-        break;
+        list = ArtisanLocationHelper.prioritize(
+          list,
+          ArtisanLocationHelper.resolveCustomerLocation(context),
+        );
       case _Sort.ratingDesc:
         list.sort((a, b) => b.rating.compareTo(a.rating));
     }

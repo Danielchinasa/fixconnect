@@ -1,6 +1,7 @@
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
+import 'package:fix_connect_mobile/features/bookings/presentation/widgets/countdown_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -131,6 +132,23 @@ class ArtisanOrderCard extends StatelessWidget {
                 ],
               ),
             ),
+
+            if (booking.responseDeadline != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.custom16,
+                  0,
+                  AppSpacing.custom16,
+                  10,
+                ),
+                child: BookingCountdownBadge(
+                  deadline: booking.responseDeadline!,
+                  compact: true,
+                  prefix: booking.status == BookingStatus.pending
+                      ? 'Quote within'
+                      : 'Customer response ·',
+                ),
+              ),
 
             // ── Divider ────────────────────────────────────────────────
             Padding(

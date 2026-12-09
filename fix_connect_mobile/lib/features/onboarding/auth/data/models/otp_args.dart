@@ -1,6 +1,6 @@
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 
-enum OtpSource { signup, forgotPassword }
+enum OtpSource { signup, login, forgotPassword }
 
 /// Arguments passed to [OtpPage] via [Navigator.pushNamed].
 class OtpArgs {

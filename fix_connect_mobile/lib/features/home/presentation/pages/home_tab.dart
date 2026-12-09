@@ -8,9 +8,9 @@ import 'package:fix_connect_mobile/core/widgets/guest_auth_prompt.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/artisan_orders_cubit.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/my_bookings_cubit.dart';
-import 'package:fix_connect_mobile/features/home/data/datasources/home_mock_datasource.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/data/models/home_filter.dart';
+import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/action_needed_banner.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan_list_tile.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/empty_search_result.dart';
@@ -25,6 +25,8 @@ import 'package:fix_connect_mobile/features/home/presentation/cubit/services_cub
 import 'package:fix_connect_mobile/features/home/presentation/widgets/top_artisans_section.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
+import 'package:fix_connect_mobile/features/profile/data/models/saved_address.dart';
+import 'package:fix_connect_mobile/features/profile/presentation/cubit/address_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -43,12 +45,11 @@ class HomeTab extends StatefulWidget {
 }
 
 class _HomeTabState extends State<HomeTab> with RouteAware {
-  String _selectedLocation = 'Abuja, Nigeria';
+  String _selectedLocation = ArtisanLocationHelper.allLocationsLabel;
+  bool _userPickedLocation = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   HomeFilter _filter = HomeFilter.empty;
-
-  final List<String> _locations = HomeMockDatasource.getLocations();
 
   bool get _isSearching => _searchQuery.isNotEmpty || _filter.isActive;
 
@@ -157,9 +158,41 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     final artisanState = context.watch<FeaturedArtisansCubit>().state;
     // Watch ServicesCubit so the UI rebuilds when categories load.
     context.watch<ServicesCubit>();
-    final featuredArtisans = artisanState is FeaturedArtisansLoaded
+    final savedAddresses = (isAuthenticated && !isArtisan)
+        ? switch (context.watch<AddressCubit>().state) {
+            AddressLoaded(:final addresses) => addresses,
+            _ => const <SavedAddress>[],
+          }
+        : const <SavedAddress>[];
+
+    if (!_userPickedLocation) {
+      String? resolved;
+      if (savedAddresses.isNotEmpty) {
+        final def = savedAddresses.firstWhere(
+          (a) => a.isDefault,
+          orElse: () => savedAddresses.first,
+        );
+        final parts = [
+          if (def.city.trim().isNotEmpty) def.city.trim(),
+          if (def.state.trim().isNotEmpty) def.state.trim(),
+        ];
+        if (parts.isNotEmpty) resolved = parts.join(', ');
+      }
+      resolved ??= (authState is AuthAuthenticated &&
+              (authState.user?.city?.trim().isNotEmpty ?? false))
+          ? authState.user!.city!.trim()
+          : ArtisanLocationHelper.allLocationsLabel;
+      _selectedLocation = resolved;
+      ArtisanLocationHelper.selectedLocation = resolved;
+    }
+
+    final rawArtisans = artisanState is FeaturedArtisansLoaded
         ? artisanState.artisans
         : <ArtisanModel>[];
+    final featuredArtisans = ArtisanLocationHelper.prioritize(
+      rawArtisans,
+      _selectedLocation,
+    );
     final isLoadingArtisans =
         artisanState is FeaturedArtisansInitial ||
         artisanState is FeaturedArtisansLoading;
@@ -191,7 +224,8 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
               child: HomeHeader(
                 location: _selectedLocation,
                 greeting: _buildGreeting(authState),
-                onLocationTap: _showLocationPicker,
+                onLocationTap: () =>
+                    _showLocationPicker(rawArtisans, savedAddresses, authState),
                 onNotificationTap: () {
                   if (authState is! AuthAuthenticated) {
                     showGuestAuthSheet(
@@ -199,6 +233,7 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
                       title: 'Sign in for Notifications',
                       message:
                           'Create a free account or sign in to get updates on your bookings.',
+                      pendingRoute: AppRoutes.notifications,
                     );
                     return;
                   }
@@ -441,7 +476,27 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     );
   }
 
-  void _showLocationPicker() {
+  void _showLocationPicker(
+    List<ArtisanModel> artisans,
+    List<SavedAddress> savedAddresses,
+    AuthState authState,
+  ) {
+    final extra = <String>[
+      for (final a in savedAddresses)
+        if (a.city.trim().isNotEmpty || a.state.trim().isNotEmpty)
+          [
+            if (a.city.trim().isNotEmpty) a.city.trim(),
+            if (a.state.trim().isNotEmpty) a.state.trim(),
+          ].join(', '),
+      if (authState is AuthAuthenticated &&
+          (authState.user?.city?.trim().isNotEmpty ?? false))
+        authState.user!.city!.trim(),
+    ];
+    final locations = ArtisanLocationHelper.buildLocationOptions(
+      artisans,
+      extra: extra,
+    );
+
     showModalBottomSheet<void>(
       context: context,
       shape: RoundedRectangleBorder(
@@ -451,9 +506,13 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
       ),
       builder: (_) => LocationPickerSheet(
         currentLocation: _selectedLocation,
-        locations: _locations,
+        locations: locations,
         onSelect: (loc) {
-          setState(() => _selectedLocation = loc);
+          setState(() {
+            _userPickedLocation = true;
+            _selectedLocation = loc;
+            ArtisanLocationHelper.selectedLocation = loc;
+          });
           Navigator.pop(context);
         },
       ),

@@ -13,4 +13,18 @@ class AppNavigator {
   /// Widgets can subscribe to know when they become active after a pop.
   static final RouteObserver<ModalRoute<void>> routeObserver =
       RouteObserver<ModalRoute<void>>();
+
+  /// Optional route to resume immediately after a guest signs in or signs up.
+  static String? pendingRoute;
+  static Object? pendingArguments;
+
+  static void setPendingRoute(String route, [Object? arguments]) {
+    pendingRoute = route;
+    pendingArguments = arguments;
+  }
+
+  static void clearPendingRoute() {
+    pendingRoute = null;
+    pendingArguments = null;
+  }
 }

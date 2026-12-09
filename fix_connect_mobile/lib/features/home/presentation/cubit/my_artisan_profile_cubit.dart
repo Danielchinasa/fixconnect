@@ -89,6 +89,38 @@ class MyArtisanProfileCubit extends Cubit<MyArtisanProfileState> {
     }
   }
 
+  Future<void> addWorkSample({
+    required String imagePath,
+    String? caption,
+  }) async {
+    final current = _currentArtisan;
+    if (current == null) return;
+    emit(MyArtisanProfileUpdating(current));
+    final result = await _repository.addWorkSample(
+      imagePath: imagePath,
+      caption: caption,
+    );
+    switch (result) {
+      case Ok():
+        await load();
+      case Err(:final failure):
+        emit(MyArtisanProfileUpdateError(current, failure.message));
+    }
+  }
+
+  Future<void> removeWorkSample(String sampleId) async {
+    final current = _currentArtisan;
+    if (current == null) return;
+    emit(MyArtisanProfileUpdating(current));
+    final result = await _repository.removeWorkSample(sampleId);
+    switch (result) {
+      case Ok():
+        await load();
+      case Err(:final failure):
+        emit(MyArtisanProfileUpdateError(current, failure.message));
+    }
+  }
+
   ArtisanModel? get _currentArtisan {
     final s = state;
     return switch (s) {

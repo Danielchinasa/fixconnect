@@ -35,6 +35,10 @@ abstract interface class BookingRemoteDataSource {
   /// `PATCH /bookings/{id}/status` — body: `{ "status": "DECLINED" }`
   Future<void> declineOrder({required String bookingId});
 
+  /// Artisan starts a confirmed booking.
+  /// `PATCH /bookings/{id}/status` — body: `{ "status": "IN_PROGRESS" }`
+  Future<void> startJob({required String bookingId});
+
   /// Initiates an escrow payment for a confirmed booking.
   /// `POST /payments/initiate/{bookingId}`
   /// Returns the full payment response map (contains `paymentUrl`, `status`, etc.).
@@ -178,6 +182,14 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     await _api.patch<dynamic>(
       '${ApiConstants.bookings}/$bookingId/status',
       data: {'status': 'DECLINED'},
+    );
+  }
+
+  @override
+  Future<void> startJob({required String bookingId}) async {
+    await _api.patch<dynamic>(
+      '${ApiConstants.bookings}/$bookingId/status',
+      data: {'status': 'IN_PROGRESS'},
     );
   }
 

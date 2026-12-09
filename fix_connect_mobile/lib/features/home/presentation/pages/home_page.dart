@@ -1,5 +1,6 @@
 import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/notifications/notification_badge_controller.dart';
 import 'package:fix_connect_mobile/core/widgets/guest_auth_prompt.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/artisan_orders_cubit.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/my_bookings_cubit.dart';
@@ -45,6 +46,9 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _currentNavIndex = widget.initialIndex;
+    if (context.read<AuthCubit>().state is AuthAuthenticated) {
+      NotificationBadgeController.instance.syncFromUnread();
+    }
   }
 
   @override
@@ -69,9 +73,6 @@ class _HomePageState extends State<HomePage> {
               providers: [
                 BlocProvider(create: (_) => sl<ProfileCubit>()..fetchProfile()),
                 BlocProvider(create: (_) => sl<AddressCubit>()..load()),
-                BlocProvider(
-                  create: (_) => sl<MyArtisanProfileCubit>()..load(),
-                ),
                 BlocProvider(create: (_) => sl<ReviewsCubit>()),
               ],
               child: const UserProfilePage(),
@@ -116,21 +117,37 @@ class _HomePageState extends State<HomePage> {
         BlocProvider(create: (_) => sl<ServicesCubit>()..load()),
         BlocProvider(create: (_) => sl<FeaturedArtisansCubit>()..load()),
       ],
-      if (isAuthenticated && isArtisan)
+      if (isAuthenticated && isArtisan) ...[
         BlocProvider(create: (_) => sl<ArtisanOrdersCubit>()..load()),
-      if (isAuthenticated && !isArtisan)
+        BlocProvider(create: (_) => sl<MyArtisanProfileCubit>()..load()),
+      ],
+      if (isAuthenticated && !isArtisan) ...[
         BlocProvider(create: (_) => sl<MyBookingsCubit>()..load()),
+        BlocProvider(create: (_) => sl<AddressCubit>()..load()),
+      ],
     ];
 
     final scaffold = Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: IndexedStack(index: safeIndex, children: tabs),
-      bottomNavigationBar: HomeBottomNav(
-        currentIndex: safeIndex,
-        onTap: (i) => setState(() => _currentNavIndex = i),
-        primary: primary,
-        isDark: isDark,
-        isArtisanMode: isArtisan,
+      bottomNavigationBar: ListenableBuilder(
+        listenable: NotificationBadgeController.instance,
+        builder: (context, _) => HomeBottomNav(
+          currentIndex: safeIndex,
+          onTap: (i) {
+            NotificationBadgeController.instance.clearForTab(
+              i,
+              isArtisan: isArtisan,
+            );
+            setState(() => _currentNavIndex = i);
+          },
+          primary: primary,
+          isDark: isDark,
+          isArtisanMode: isArtisan,
+          badgeIndices: NotificationBadgeController.instance.badgeIndices(
+            isArtisan: isArtisan,
+          ),
+        ),
       ),
     );
 

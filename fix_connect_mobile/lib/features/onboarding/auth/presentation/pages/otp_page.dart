@@ -35,8 +35,10 @@ class _OtpPageState extends State<OtpPage> {
   void _onSuccess(BuildContext context, OtpSuccess state) {
     if (widget.args.source == OtpSource.forgotPassword) {
       Navigator.of(context).pushReplacementNamed(AppRoutes.resetPassword);
-    } else if (widget.args.role == UserRole.artisan) {
-      // Artisan users must complete their profile before accessing the app.
+    } else if (widget.args.source == OtpSource.signup &&
+        (widget.args.role == UserRole.artisan ||
+            state.user?.role == UserRole.artisan)) {
+      // Newly signed-up artisan users must complete their profile before accessing the app.
       Navigator.of(context).pushNamedAndRemoveUntil(
         AppRoutes.artisanSetup,
         (_) => false,
@@ -147,7 +149,16 @@ class _OtpPageState extends State<OtpPage> {
                   AppGaps.h4,
                   GestureDetector(
                     onTap: () {
-                      // TODO: trigger resend OTP API call
+                      final purpose =
+                          widget.args.source == OtpSource.forgotPassword
+                          ? 'FORGOT_PASSWORD'
+                          : 'VERIFY_EMAIL';
+                      context.read<OtpBloc>().add(
+                        OtpResendRequested(
+                          email: widget.args.email,
+                          purpose: purpose,
+                        ),
+                      );
                     },
                     child: Text(
                       'Resend Code',

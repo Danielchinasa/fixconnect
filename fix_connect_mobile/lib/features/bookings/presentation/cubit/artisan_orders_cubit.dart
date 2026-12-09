@@ -34,8 +34,8 @@ class ArtisanOrdersCubit extends Cubit<ArtisanOrdersState> {
 
   final BookingRemoteDataSource _dataSource;
 
-  Future<void> load() async {
-    emit(const ArtisanOrdersLoading());
+  Future<void> load({bool silent = false}) async {
+    if (!silent) emit(const ArtisanOrdersLoading());
     try {
       final orders = await _dataSource.getArtisanBookings();
       emit(ArtisanOrdersLoaded(orders));

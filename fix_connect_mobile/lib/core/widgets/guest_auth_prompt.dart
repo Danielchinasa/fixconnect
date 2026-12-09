@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/router/app_navigator.dart';
 import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
@@ -83,6 +84,8 @@ Future<void> showGuestAuthSheet(
   BuildContext context, {
   required String title,
   required String message,
+  String? pendingRoute,
+  Object? pendingArguments,
 }) {
   final primary = context.primary;
   final textColor = context.textColor;
@@ -135,6 +138,9 @@ Future<void> showGuestAuthSheet(
             text: 'Sign In',
             bgColor: primary,
             onTap: () {
+              if (pendingRoute != null) {
+                AppNavigator.setPendingRoute(pendingRoute, pendingArguments);
+              }
               Navigator.pop(ctx);
               Navigator.of(context).pushNamed(AppRoutes.login);
             },
@@ -144,6 +150,9 @@ Future<void> showGuestAuthSheet(
             width: double.infinity,
             child: TextButton(
               onPressed: () {
+                if (pendingRoute != null) {
+                  AppNavigator.setPendingRoute(pendingRoute, pendingArguments);
+                }
                 Navigator.pop(ctx);
                 Navigator.of(context).pushNamed(AppRoutes.signup);
               },

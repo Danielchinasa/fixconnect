@@ -42,21 +42,28 @@ class LocationPickerSheet extends StatelessWidget {
             style: AppTextStyles.bodyLargeBold(color: textColor),
           ),
           const SizedBox(height: 16),
-          ...locations.map(
-            (loc) => ListTile(
-              leading: Icon(
-                Icons.location_on_outlined,
-                color: theme.colorScheme.primary,
-              ),
-              title: Text(
-                loc,
-                style: AppTextStyles.bodyMediumMedium(color: textColor),
-              ),
-              trailing: loc == currentLocation
-                  ? Icon(Icons.check, color: theme.colorScheme.primary)
-                  : null,
-              onTap: () => onSelect(loc),
-              contentPadding: EdgeInsets.zero,
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: locations
+                  .map(
+                    (loc) => ListTile(
+                      leading: Icon(
+                        Icons.location_on_outlined,
+                        color: theme.colorScheme.primary,
+                      ),
+                      title: Text(
+                        loc,
+                        style: AppTextStyles.bodyMediumMedium(color: textColor),
+                      ),
+                      trailing: loc == currentLocation
+                          ? Icon(Icons.check, color: theme.colorScheme.primary)
+                          : null,
+                      onTap: () => onSelect(loc),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  )
+                  .toList(),
             ),
           ),
           SizedBox(height: MediaQuery.of(context).padding.bottom),

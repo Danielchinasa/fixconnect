@@ -2,6 +2,24 @@ import 'package:fix_connect_mobile/core/constants/api_constants.dart';
 import 'package:fix_connect_mobile/features/home/data/models/service_category_model.dart';
 import 'package:flutter/material.dart';
 
+class WorkSampleItem {
+  final String id;
+  final String imageUrl;
+  final String? caption;
+
+  const WorkSampleItem({
+    required this.id,
+    required this.imageUrl,
+    this.caption,
+  });
+
+  factory WorkSampleItem.fromJson(Map<String, dynamic> json) => WorkSampleItem(
+    id: json['id'] as String? ?? '',
+    imageUrl: ApiConstants.resolveUrl(json['imageUrl'] as String?) ?? '',
+    caption: json['caption'] as String?,
+  );
+}
+
 class ArtisanModel {
   final String id;
   final String name;
@@ -27,6 +45,7 @@ class ArtisanModel {
   final String? kycStatus;
   final String? kycIdType;
   final String? kycRejectionReason;
+  final List<WorkSampleItem> workSamples;
 
   const ArtisanModel({
     required this.id,
@@ -49,6 +68,7 @@ class ArtisanModel {
     this.kycStatus,
     this.kycIdType,
     this.kycRejectionReason,
+    this.workSamples = const [],
   });
 
   // ── Computed UI helpers (no API field needed) ───────────────────────────────
@@ -117,7 +137,16 @@ class ArtisanModel {
       kycStatus: kyc?['status'] as String?,
       kycIdType: kyc?['idType'] as String?,
       kycRejectionReason: kyc?['rejectionReason'] as String?,
+      workSamples: _parseWorkSamples(json['workSamples']),
     );
+  }
+
+  static List<WorkSampleItem> _parseWorkSamples(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(WorkSampleItem.fromJson)
+        .toList();
   }
 
   static List<ServiceCategoryModel> _parseCategories(dynamic raw) {
