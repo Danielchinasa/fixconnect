@@ -3,6 +3,7 @@ import 'package:fix_connect_mobile/core/errors/failures.dart';
 import 'package:fix_connect_mobile/core/errors/result.dart';
 import 'package:fix_connect_mobile/features/earnings/data/models/earnings_models.dart';
 import 'package:fix_connect_mobile/features/home/data/datasources/artisans_remote_datasource.dart';
+import 'package:fix_connect_mobile/features/home/data/datasources/home_local_cache.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/domain/repositories/artisans_repository.dart';
 
@@ -26,8 +27,18 @@ class ArtisansRepositoryImpl implements ArtisansRepository {
   }
 
   @override
-  Future<Result<List<ArtisanModel>>> getFeatured() =>
-      _safeCall(() => _remoteDataSource.getFeatured());
+  Future<Result<List<ArtisanModel>>> getFeatured() async {
+    final result = await _safeCall(() => _remoteDataSource.getFeatured());
+    switch (result) {
+      case Ok(:final value):
+        await HomeLocalCache.saveFeaturedArtisans(value);
+        return result;
+      case Err():
+        final cached = await HomeLocalCache.getFeaturedArtisans();
+        if (cached.isNotEmpty) return Ok(cached);
+        return result;
+    }
+  }
 
   @override
   Future<Result<ArtisanModel>> getById(String id) =>

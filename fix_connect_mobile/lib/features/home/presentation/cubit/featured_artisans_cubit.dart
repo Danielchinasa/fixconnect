@@ -36,13 +36,17 @@ class FeaturedArtisansCubit extends Cubit<FeaturedArtisansCubitState> {
   final ArtisansRepository _repository;
 
   Future<void> load() async {
-    emit(const FeaturedArtisansLoading());
+    if (state is! FeaturedArtisansLoaded) {
+      emit(const FeaturedArtisansLoading());
+    }
     final result = await _repository.getFeatured();
     switch (result) {
       case Ok(:final value):
         emit(FeaturedArtisansLoaded(value));
       case Err(:final failure):
-        emit(FeaturedArtisansError(failure.message));
+        if (state is! FeaturedArtisansLoaded) {
+          emit(FeaturedArtisansError(failure.message));
+        }
     }
   }
 }

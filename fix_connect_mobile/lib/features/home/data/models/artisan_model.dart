@@ -103,7 +103,10 @@ class ArtisanModel {
     final user = json['user'] as Map<String, dynamic>?;
     final firstName = user?['firstName'] as String? ?? '';
     final lastName = user?['lastName'] as String? ?? '';
-    final fullName = '$firstName $lastName'.trim();
+    final joinedName = '$firstName $lastName'.trim();
+    final fullName = joinedName.isNotEmpty
+        ? joinedName
+        : (json['name'] as String? ?? '').trim();
 
     // API sends price as an int (e.g. 5000); format for display as "₦5,000".
     final rawPrice = json['startingPrice'];
@@ -126,8 +129,10 @@ class ArtisanModel {
       isVerified: json['isVerified'] as bool? ?? false,
       isOnline: json['isOnline'] as bool? ?? false,
       isFeatured: json['isFeatured'] as bool? ?? false,
-      avatarUrl: ApiConstants.resolveUrl(user?['avatarUrl'] as String?),
-      phone: user?['phone'] as String? ?? '',
+      avatarUrl: ApiConstants.resolveUrl(
+        (user?['avatarUrl'] ?? json['avatarUrl']) as String?,
+      ),
+      phone: (user?['phone'] ?? json['phone']) as String? ?? '',
       location: json['location'] as String? ?? '',
       bio: json['bio'] as String? ?? '',
       completedJobs: json['completedJobs'] as int? ?? 0,
@@ -212,6 +217,9 @@ class ArtisanModel {
     'responseTime': responseTime,
     'weeklySchedule': weeklySchedule,
     'phone': phone,
+    'categories': categories
+        .map((c) => {'category': {'id': c.id, 'name': c.name}})
+        .toList(),
   };
 
   // ── Helpers ─────────────────────────────────────────────────────────────────

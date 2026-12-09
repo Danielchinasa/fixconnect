@@ -1,14 +1,50 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeCubit extends Cubit<ThemeMode> {
-  ThemeCubit() : super(ThemeMode.light);
+  static const _prefKey = 'app_theme_mode';
 
-  void setLightMode() => emit(ThemeMode.light);
+  ThemeCubit() : super(ThemeMode.light) {
+    _loadSavedTheme();
+  }
 
-  void setDarkMode() => emit(ThemeMode.dark);
+  Future<void> _loadSavedTheme() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_prefKey);
+      if (saved == 'dark') {
+        emit(ThemeMode.dark);
+      } else if (saved == 'light') {
+        emit(ThemeMode.light);
+      }
+    } catch (_) {
+      // Keep default light theme if preferences are unavailable.
+    }
+  }
+
+  Future<void> _saveTheme(ThemeMode mode) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefKey, mode == ThemeMode.dark ? 'dark' : 'light');
+    } catch (_) {
+      // Best-effort persistence.
+    }
+  }
+
+  void setLightMode() {
+    emit(ThemeMode.light);
+    _saveTheme(ThemeMode.light);
+  }
+
+  void setDarkMode() {
+    emit(ThemeMode.dark);
+    _saveTheme(ThemeMode.dark);
+  }
 
   void toggleTheme() {
-    emit(state == ThemeMode.light ? ThemeMode.dark : ThemeMode.light);
+    final next = state == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
+    emit(next);
+    _saveTheme(next);
   }
 }

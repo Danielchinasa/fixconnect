@@ -1,4 +1,6 @@
 import 'package:fix_connect_mobile/app/app_config.dart';
+import 'package:fix_connect_mobile/app/router/app_navigator.dart';
+import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/core/network/token_storage.dart';
 import 'package:fix_connect_mobile/core/utils/onboarding_prefs.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/dto/user_dto.dart';
@@ -80,6 +82,14 @@ class AuthCubit extends Cubit<AuthState> {
   /// Enters guest browsing mode and marks onboarding as seen.
   Future<void> continueAsGuest() async {
     await OnboardingPrefs.markOnboardingSeen();
+    if (state is AuthGuest) {
+      AppNavigator.clearPendingRoute();
+      AppNavigator.navigatorKey.currentState?.pushNamedAndRemoveUntil(
+        AppRoutes.home,
+        (_) => false,
+      );
+      return;
+    }
     emit(const AuthGuest());
   }
 

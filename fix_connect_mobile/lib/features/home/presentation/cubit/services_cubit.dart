@@ -35,13 +35,17 @@ class ServicesCubit extends Cubit<ServicesCubitState> {
   final ServicesRepository _repository;
 
   Future<void> load() async {
-    emit(const ServicesLoading());
+    if (state is! ServicesLoaded) {
+      emit(const ServicesLoading());
+    }
     final result = await _repository.getCategories();
     switch (result) {
       case Ok(:final value):
         emit(ServicesLoaded(value));
       case Err(:final failure):
-        emit(ServicesError(failure.message));
+        if (state is! ServicesLoaded) {
+          emit(ServicesError(failure.message));
+        }
     }
   }
 }
