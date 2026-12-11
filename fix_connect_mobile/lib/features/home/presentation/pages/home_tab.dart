@@ -167,7 +167,11 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
 
     if (!_userPickedLocation) {
       String? resolved;
-      if (savedAddresses.isNotEmpty) {
+      // Default to the city selected during signup / saved on the user profile.
+      if (authState is AuthAuthenticated &&
+          (authState.user?.city?.trim().isNotEmpty ?? false)) {
+        resolved = authState.user!.city!.trim();
+      } else if (savedAddresses.isNotEmpty) {
         final def = savedAddresses.firstWhere(
           (a) => a.isDefault,
           orElse: () => savedAddresses.first,
@@ -178,10 +182,7 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
         ];
         if (parts.isNotEmpty) resolved = parts.join(', ');
       }
-      resolved ??= (authState is AuthAuthenticated &&
-              (authState.user?.city?.trim().isNotEmpty ?? false))
-          ? authState.user!.city!.trim()
-          : ArtisanLocationHelper.allLocationsLabel;
+      resolved ??= ArtisanLocationHelper.allLocationsLabel;
       _selectedLocation = resolved;
       ArtisanLocationHelper.selectedLocation = resolved;
     }
@@ -189,7 +190,7 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     final rawArtisans = artisanState is FeaturedArtisansLoaded
         ? artisanState.artisans
         : <ArtisanModel>[];
-    final featuredArtisans = ArtisanLocationHelper.prioritize(
+    final featuredArtisans = ArtisanLocationHelper.filterByLocation(
       rawArtisans,
       _selectedLocation,
     );
@@ -227,8 +228,7 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
               child: HomeHeader(
                 location: _selectedLocation,
                 greeting: _buildGreeting(authState),
-                onLocationTap: () =>
-                    _showLocationPicker(rawArtisans, savedAddresses, authState),
+                onLocationTap: _showLocationPicker,
                 onNotificationTap: () {
                   if (authState is! AuthAuthenticated) {
                     showGuestAuthSheet(
@@ -437,6 +437,9 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     required Color primary,
     required bool isOffline,
   }) {
+    final hasSpecificCity =
+        !isOffline &&
+        _selectedLocation != ArtisanLocationHelper.allLocationsLabel;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
@@ -459,6 +462,8 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
             child: Icon(
               isOffline
                   ? Icons.wifi_off_rounded
+                  : hasSpecificCity
+                  ? Icons.location_off_outlined
                   : Icons.engineering_outlined,
               color: primary,
               size: 24,
@@ -468,6 +473,8 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
           Text(
             isOffline
                 ? 'Unable to load nearby workers'
+                : hasSpecificCity
+                ? 'No workers in $_selectedLocation yet'
                 : 'No workers available right now',
             textAlign: TextAlign.center,
             style: AppTextStyles.bodyMediumBold(color: textColor),
@@ -476,6 +483,8 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
           Text(
             isOffline
                 ? 'Please check your internet connection and try again to see trusted workers near you.'
+                : hasSpecificCity
+                ? 'You can switch to All Locations to see verified workers in other cities.'
                 : 'Pull down to refresh or check back shortly.',
             textAlign: TextAlign.center,
             style: AppTextStyles.bodySmallRegular(
@@ -502,6 +511,31 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
               ),
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Try Again'),
+            ),
+          ] else if (hasSpecificCity) ...[
+            AppGaps.h16,
+            OutlinedButton.icon(
+              onPressed: () {
+                setState(() {
+                  _userPickedLocation = true;
+                  _selectedLocation = ArtisanLocationHelper.allLocationsLabel;
+                  ArtisanLocationHelper.selectedLocation =
+                      ArtisanLocationHelper.allLocationsLabel;
+                });
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: primary,
+                side: BorderSide(color: primary.withValues(alpha: 0.5)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.public_rounded, size: 18),
+              label: const Text('View All Locations'),
             ),
           ],
         ],
@@ -571,26 +605,8 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     );
   }
 
-  void _showLocationPicker(
-    List<ArtisanModel> artisans,
-    List<SavedAddress> savedAddresses,
-    AuthState authState,
-  ) {
-    final extra = <String>[
-      for (final a in savedAddresses)
-        if (a.city.trim().isNotEmpty || a.state.trim().isNotEmpty)
-          [
-            if (a.city.trim().isNotEmpty) a.city.trim(),
-            if (a.state.trim().isNotEmpty) a.state.trim(),
-          ].join(', '),
-      if (authState is AuthAuthenticated &&
-          (authState.user?.city?.trim().isNotEmpty ?? false))
-        authState.user!.city!.trim(),
-    ];
-    final locations = ArtisanLocationHelper.buildLocationOptions(
-      artisans,
-      extra: extra,
-    );
+  void _showLocationPicker() {
+    final locations = ArtisanLocationHelper.buildLocationOptions();
 
     showModalBottomSheet<void>(
       context: context,

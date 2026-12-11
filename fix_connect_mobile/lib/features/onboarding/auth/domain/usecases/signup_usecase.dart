@@ -16,6 +16,7 @@ class SignupUseCase implements UseCase<void, SignupParams> {
     phone: params.phone,
     password: params.password,
     role: params.role,
+    city: params.city,
   );
 }
 
@@ -27,6 +28,7 @@ class SignupParams extends Equatable {
     required this.password,
     this.phone = '',
     this.role = 'CUSTOMER',
+    this.city,
   });
 
   final String firstName;
@@ -35,7 +37,8 @@ class SignupParams extends Equatable {
   final String phone;
   final String password;
   final String role;
+  final String? city;
 
   @override
-  List<Object?> get props => [firstName, lastName, email, phone, role];
+  List<Object?> get props => [firstName, lastName, email, phone, role, city];
 }

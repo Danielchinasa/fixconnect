@@ -15,6 +15,7 @@ abstract interface class AuthRepository {
     required String phone,
     required String password,
     String role = 'CUSTOMER',
+    String? city,
   });
 
   /// Returns the verified [UserEntity] if the server includes it, otherwise null.
@@ -37,6 +38,7 @@ abstract interface class AuthRepository {
 
   Future<Result<void>> resetPassword({
     required String email,
+    required String code,
     required String newPassword,
   });
 

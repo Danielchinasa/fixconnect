@@ -27,6 +27,7 @@ import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/forgot_password_bloc.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/login_bloc.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/otp_bloc.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/reset_password_bloc.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/signup_bloc.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/pages/forgot_password_page.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/pages/login_page.dart';
@@ -130,7 +131,16 @@ class RouteGenerator {
           ),
         );
       case AppRoutes.resetPassword:
-        return MaterialPageRoute(builder: (_) => const ResetPasswordPage());
+        final args = settings.arguments as Map<String, String>? ?? const {};
+        return MaterialPageRoute(
+          builder: (_) => BlocProvider(
+            create: (_) => sl<ResetPasswordBloc>(),
+            child: ResetPasswordPage(
+              email: args['email'] ?? '',
+              code: args['code'] ?? '',
+            ),
+          ),
+        );
       case AppRoutes.home:
         final idx = settings.arguments as int?;
         return MaterialPageRoute(

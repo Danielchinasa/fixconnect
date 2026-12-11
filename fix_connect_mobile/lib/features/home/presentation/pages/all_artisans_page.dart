@@ -20,6 +20,7 @@ class AllArtisansPage extends StatefulWidget {
 class _AllArtisansPageState extends State<AllArtisansPage> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _showAllLocations = false;
 
   @override
   void dispose() {
@@ -48,9 +49,12 @@ class _AllArtisansPageState extends State<AllArtisansPage> {
         ? AppColors.darkBackground
         : AppColors.lightBackground;
 
-    final results = ArtisanLocationHelper.prioritize(
+    final customerLoc = _showAllLocations
+        ? null
+        : ArtisanLocationHelper.resolveCustomerLocation(context);
+    final results = ArtisanLocationHelper.filterByLocation(
       _filtered,
-      ArtisanLocationHelper.resolveCustomerLocation(context),
+      customerLoc,
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -128,17 +132,30 @@ class _AllArtisansPageState extends State<AllArtisansPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.search_off_rounded,
+                        customerLoc != null
+                            ? Icons.location_off_outlined
+                            : Icons.search_off_rounded,
                         size: 48,
                         color: textColor.withOpacity(0.25),
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'No artisans found',
+                        customerLoc != null && _searchQuery.isEmpty
+                            ? 'No artisans in $customerLoc yet'
+                            : 'No artisans found',
                         style: AppTextStyles.bodyMediumSemibold(
                           color: textColor.withOpacity(0.45),
                         ),
                       ),
+                      if (customerLoc != null) ...[
+                        const SizedBox(height: 16),
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              setState(() => _showAllLocations = true),
+                          icon: const Icon(Icons.public_rounded, size: 18),
+                          label: const Text('View All Locations'),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -21,6 +21,7 @@ final class SignupSubmitted extends SignupEvent {
     required this.password,
     this.phone = '',
     this.role = 'CUSTOMER',
+    this.city,
   });
 
   final String firstName;
@@ -29,9 +30,10 @@ final class SignupSubmitted extends SignupEvent {
   final String phone;
   final String password;
   final String role;
+  final String? city;
 
   @override
-  List<Object?> get props => [firstName, lastName, email, phone, role];
+  List<Object?> get props => [firstName, lastName, email, phone, role, city];
 }
 
 // ── States ────────────────────────────────────────────────────────────────────
@@ -102,6 +104,7 @@ class SignupBloc extends Bloc<SignupEvent, SignupState> {
         phone: event.phone,
         password: event.password,
         role: event.role,
+        city: event.city,
       ),
     );
     switch (result) {

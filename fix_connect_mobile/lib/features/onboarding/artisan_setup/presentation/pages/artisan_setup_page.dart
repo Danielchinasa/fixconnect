@@ -1,3 +1,5 @@
+import 'package:fix_connect_mobile/app/router/app_navigator.dart';
+import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
@@ -7,6 +9,7 @@ import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/core/widgets/network_svg_icon.dart';
 import 'package:fix_connect_mobile/features/home/data/models/service_category_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/services_cubit.dart';
+import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:fix_connect_mobile/features/onboarding/artisan_setup/presentation/cubit/artisan_setup_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
@@ -71,6 +74,7 @@ class _ArtisanSetupPageState extends State<ArtisanSetupPage> {
               if (state is ArtisanSetupProfileCreated) {
                 _goToStep(1);
               } else if (state is ArtisanSetupComplete) {
+                AppNavigator.setPendingRoute(AppRoutes.artisanVerification);
                 ctx.read<AuthCubit>().logIn(widget.user);
               } else if (state is ArtisanSetupError) {
                 ScaffoldMessenger.of(ctx)
@@ -297,6 +301,62 @@ class _ProfileStepState extends State<_ProfileStep> {
     super.dispose();
   }
 
+  void _showCityPicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Select your city',
+                style: AppTextStyles.bodyLargeBold(color: widget.textColor),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: ArtisanLocationHelper.supportedCities
+                      .map(
+                        (city) => ListTile(
+                          leading: Icon(
+                            Icons.location_on_outlined,
+                            color: widget.primary,
+                          ),
+                          title: Text(
+                            city,
+                            style: AppTextStyles.bodyMediumMedium(
+                              color: widget.textColor,
+                            ),
+                          ),
+                          trailing:
+                              _locationCtrl.text.trim().toLowerCase() ==
+                                  city.toLowerCase()
+                              ? Icon(Icons.check, color: widget.primary)
+                              : null,
+                          contentPadding: EdgeInsets.zero,
+                          onTap: () {
+                            setState(() => _locationCtrl.text = city);
+                            Navigator.pop(sheetCtx);
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     final schedule = {
@@ -412,18 +472,23 @@ class _ProfileStepState extends State<_ProfileStep> {
                 AppGaps.h16,
 
                 // Location
-                _FieldLabel('Location *', widget.textColor),
+                _FieldLabel('City *', widget.textColor),
                 const SizedBox(height: 6),
-                _InputField(
-                  controller: _locationCtrl,
-                  hint: 'e.g. Lagos, Ikeja',
-                  textColor: widget.textColor,
-                  surfaceColor: widget.surfaceColor,
-                  primary: widget.primary,
-                  isDark: widget.isDark,
-                  prefixIcon: Icons.location_on_outlined,
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
+                GestureDetector(
+                  onTap: _showCityPicker,
+                  child: AbsorbPointer(
+                    child: _InputField(
+                      controller: _locationCtrl,
+                      hint: 'Select your city',
+                      textColor: widget.textColor,
+                      surfaceColor: widget.surfaceColor,
+                      primary: widget.primary,
+                      isDark: widget.isDark,
+                      prefixIcon: Icons.location_on_outlined,
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    ),
+                  ),
                 ),
                 AppGaps.h16,
 

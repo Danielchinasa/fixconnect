@@ -3,10 +3,19 @@ import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/core/widgets/input_primary.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/reset_password_bloc.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 class ResetPasswordPage extends StatefulWidget {
-  const ResetPasswordPage({super.key});
+  const ResetPasswordPage({
+    super.key,
+    required this.email,
+    required this.code,
+  });
+
+  final String email;
+  final String code;
 
   @override
   State<ResetPasswordPage> createState() => _ResetPasswordPageState();
@@ -22,7 +31,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   bool _confirmObscured = true;
 
   bool get _canSubmit =>
-      _passwordCtrl.text.isNotEmpty && _passwordCtrl.text == _confirmCtrl.text;
+      _passwordCtrl.text.length >= 8 &&
+      _passwordCtrl.text == _confirmCtrl.text;
 
   @override
   void initState() {
@@ -41,14 +51,49 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   }
 
   void _submit() {
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+    context.read<ResetPasswordBloc>().add(
+      ResetPasswordSubmitted(
+        email: widget.email,
+        code: widget.code,
+        newPassword: _passwordCtrl.text,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return BlocListener<ResetPasswordBloc, ResetPasswordState>(
+      listener: (context, state) {
+        if (state is ResetPasswordSuccess) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: const Text(
+                  'Password updated. Please sign in with your new password.',
+                  style: TextStyle(color: Colors.white),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.primary,
+              ),
+            );
+          Navigator.of(
+            context,
+          ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+        } else if (state is ResetPasswordFailure) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  state.message,
+                  style: const TextStyle(color: Colors.white),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.error,
+              ),
+            );
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(),
       body: SafeArea(
         child: Padding(
@@ -118,15 +163,19 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                 ),
               ),
               AppGaps.h24,
-              ButtonPrimary(
-                text: 'Reset Password',
-                bgColor: Theme.of(context).primaryColor,
-                enabled: _canSubmit,
-                onTap: _submit,
+              BlocBuilder<ResetPasswordBloc, ResetPasswordState>(
+                builder: (context, state) => ButtonPrimary(
+                  text: 'Reset Password',
+                  bgColor: Theme.of(context).primaryColor,
+                  isLoading: state is ResetPasswordLoading,
+                  enabled: _canSubmit && state is! ResetPasswordLoading,
+                  onTap: _submit,
+                ),
               ),
             ],
           ),
         ),
+      ),
       ),
     );
   }

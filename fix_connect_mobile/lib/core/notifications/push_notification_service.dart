@@ -135,6 +135,10 @@ class PushNotificationService {
     }
   }
 
+  /// Public helper for opening a booking/target screen from notification data.
+  static Future<void> handleTapData(Map<String, dynamic> data) =>
+      _handleNotificationTap(data);
+
   static Future<void> _handleNotificationTap(Map<String, dynamic> data) async {
     final nav = AppNavigator.navigatorKey.currentState;
     final context = AppNavigator.navigatorKey.currentContext;

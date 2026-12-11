@@ -21,11 +21,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool _biometricsEnabled = false;
-  bool _emailNotifications = true;
-  bool _smsNotifications = false;
-  String _selectedLanguage = 'English';
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -102,82 +97,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   subTextColor: subTextColor,
                   primary: primary,
                 ),
-                _SettingsDivider(isDark: isDark),
-                _SettingsTile(
-                  icon: Icons.language_outlined,
-                  label: 'Language',
-                  subtitle: _selectedLanguage,
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: isDark ? AppColors.grey600 : AppColors.grey400,
-                  ),
-                  onTap: () => _showLanguagePicker(
-                    context,
-                    isDark: isDark,
-                    textColor: textColor,
-                    primary: primary,
-                  ),
-                  isDark: isDark,
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  primary: primary,
-                ),
-              ],
-            ),
-            AppGaps.h24,
-
-            // ── Notifications ───────────────────────────────────────────────
-            SectionHeader(
-              title: 'Notifications',
-              textColor: textColor,
-              primary: primary,
-              padding: EdgeInsets.zero,
-            ),
-            AppGaps.h8,
-            _SettingsCard(
-              isDark: isDark,
-              surfaceColor: surfaceColor,
-              children: [
-                _SettingsTile(
-                  icon: Icons.mail_outline_rounded,
-                  label: 'Email Notifications',
-                  trailing: Transform.scale(
-                    scale: 0.85,
-                    child: Switch.adaptive(
-                      value: _emailNotifications,
-                      onChanged: (v) => setState(() => _emailNotifications = v),
-                      activeColor: primary,
-                      inactiveTrackColor: isDark
-                          ? AppColors.grey700
-                          : AppColors.grey300,
-                    ),
-                  ),
-                  isDark: isDark,
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  primary: primary,
-                ),
-                _SettingsDivider(isDark: isDark),
-                _SettingsTile(
-                  icon: Icons.sms_outlined,
-                  label: 'SMS Alerts',
-                  trailing: Transform.scale(
-                    scale: 0.85,
-                    child: Switch.adaptive(
-                      value: _smsNotifications,
-                      onChanged: (v) => setState(() => _smsNotifications = v),
-                      activeColor: primary,
-                      inactiveTrackColor: isDark
-                          ? AppColors.grey700
-                          : AppColors.grey300,
-                    ),
-                  ),
-                  isDark: isDark,
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  primary: primary,
-                ),
               ],
             ),
             AppGaps.h24,
@@ -197,49 +116,14 @@ class _SettingsPageState extends State<SettingsPage> {
                 _SettingsTile(
                   icon: Icons.lock_outline_rounded,
                   label: 'Change Password',
+                  subtitle: 'Reset via email verification code',
                   trailing: Icon(
                     Icons.chevron_right_rounded,
                     size: 20,
                     color: isDark ? AppColors.grey600 : AppColors.grey400,
                   ),
-                  onTap: () {},
-                  isDark: isDark,
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  primary: primary,
-                ),
-                _SettingsDivider(isDark: isDark),
-                _SettingsTile(
-                  icon: Icons.fingerprint_rounded,
-                  label: 'Biometric Login',
-                  subtitle: 'Face ID / Touch ID',
-                  trailing: Transform.scale(
-                    scale: 0.85,
-                    child: Switch.adaptive(
-                      value: _biometricsEnabled,
-                      onChanged: (v) => setState(() => _biometricsEnabled = v),
-                      activeColor: primary,
-                      inactiveTrackColor: isDark
-                          ? AppColors.grey700
-                          : AppColors.grey300,
-                    ),
-                  ),
-                  isDark: isDark,
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  primary: primary,
-                ),
-                _SettingsDivider(isDark: isDark),
-                _SettingsTile(
-                  icon: Icons.devices_outlined,
-                  label: 'Active Sessions',
-                  subtitle: '1 device',
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: isDark ? AppColors.grey600 : AppColors.grey400,
-                  ),
-                  onTap: () {},
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.forgotPassword),
                   isDark: isDark,
                   textColor: textColor,
                   subTextColor: subTextColor,
@@ -272,36 +156,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 _SettingsDivider(isDark: isDark),
                 _SettingsTile(
-                  icon: Icons.star_outline_rounded,
-                  label: 'Rate FixConnect',
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: isDark ? AppColors.grey600 : AppColors.grey400,
-                  ),
-                  onTap: () {},
-                  isDark: isDark,
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  primary: primary,
-                ),
-                _SettingsDivider(isDark: isDark),
-                _SettingsTile(
-                  icon: Icons.share_outlined,
-                  label: 'Share with Friends',
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: isDark ? AppColors.grey600 : AppColors.grey400,
-                  ),
-                  onTap: () {},
-                  isDark: isDark,
-                  textColor: textColor,
-                  subTextColor: subTextColor,
-                  primary: primary,
-                ),
-                _SettingsDivider(isDark: isDark),
-                _SettingsTile(
                   icon: Icons.shield_outlined,
                   label: 'Privacy Policy',
                   trailing: Icon(
@@ -319,86 +173,6 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
             AppGaps.h32,
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showLanguagePicker(
-    BuildContext context, {
-    required bool isDark,
-    required Color textColor,
-    required Color primary,
-  }) {
-    const languages = [
-      'English',
-      'French',
-      'Hausa',
-      'Igbo',
-      'Yoruba',
-      'Pidgin',
-    ];
-    final surfBg = isDark ? AppColors.surfaceDark : AppColors.lightBackground;
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: surfBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.grey700 : AppColors.grey300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Select Language',
-              style: AppTextStyles.header4Bold(color: textColor),
-            ),
-            const SizedBox(height: 16),
-            ...languages.map(
-              (lang) => InkWell(
-                onTap: () {
-                  setState(() => _selectedLanguage = lang);
-                  Navigator.pop(ctx);
-                },
-                borderRadius: BorderRadius.circular(10),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 12,
-                    horizontal: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          lang,
-                          style: AppTextStyles.bodyMediumMedium(
-                            color: textColor,
-                          ),
-                        ),
-                      ),
-                      if (_selectedLanguage == lang)
-                        Icon(
-                          Icons.check_circle_rounded,
-                          color: primary,
-                          size: 20,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
       ),

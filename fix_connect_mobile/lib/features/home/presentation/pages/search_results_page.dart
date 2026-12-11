@@ -29,6 +29,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   bool _verifiedOnly = false;
   double _minRating = 0;
   _Sort _sort = _Sort.relevance;
+  bool _showAllLocations = false;
 
   List<ArtisanModel> _all = const [];
   bool _isLoading = true;
@@ -81,10 +82,10 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
 
     switch (_sort) {
       case _Sort.relevance:
-        list = ArtisanLocationHelper.prioritize(
-          list,
-          ArtisanLocationHelper.resolveCustomerLocation(context),
-        );
+        final customerLoc = _showAllLocations
+            ? null
+            : ArtisanLocationHelper.resolveCustomerLocation(context);
+        list = ArtisanLocationHelper.filterByLocation(list, customerLoc);
       case _Sort.ratingDesc:
         list.sort((a, b) => b.rating.compareTo(a.rating));
     }
@@ -269,6 +270,20 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                         Text('Try a different search term',
                             style: AppTextStyles.bodySmallRegular(
                                 color: textColor.withValues(alpha: 0.35))),
+                      ],
+                      if (!_showAllLocations &&
+                          _sort == _Sort.relevance &&
+                          ArtisanLocationHelper.resolveCustomerLocation(
+                                context,
+                              ) !=
+                              null) ...[
+                        AppGaps.h16,
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              setState(() => _showAllLocations = true),
+                          icon: const Icon(Icons.public_rounded, size: 18),
+                          label: const Text('View All Locations'),
+                        ),
                       ],
                     ]),
                   )

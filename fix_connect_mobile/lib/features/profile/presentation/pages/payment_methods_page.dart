@@ -48,7 +48,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
       icon: Icons.credit_card_off_outlined,
       title: 'Remove Card?',
       message:
-          'Are you sure you want to remove the \${card.brandName} card ending in \${card.last4}?',
+          'Are you sure you want to remove the ${card.brandName} card ending in ${card.last4}?',
       confirmLabel: 'Remove',
       confirmColor: AppColors.error,
     );

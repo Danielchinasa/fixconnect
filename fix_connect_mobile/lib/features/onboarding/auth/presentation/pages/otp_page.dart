@@ -27,6 +27,13 @@ class _OtpPageState extends State<OtpPage> {
   String _enteredCode = '';
 
   void _onSubmit() {
+    if (widget.args.source == OtpSource.forgotPassword) {
+      Navigator.of(context).pushReplacementNamed(
+        AppRoutes.resetPassword,
+        arguments: {'email': widget.args.email, 'code': _enteredCode},
+      );
+      return;
+    }
     context.read<OtpBloc>().add(
       OtpSubmitted(email: widget.args.email, code: _enteredCode),
     );

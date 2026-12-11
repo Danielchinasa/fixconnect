@@ -346,9 +346,12 @@ class _BookingList extends StatelessWidget {
             textColor: textColor,
             surfaceColor: surfaceColor,
             isDark: isDark,
-            onTap: () => Navigator.of(
-              context,
-            ).pushNamed(AppRoutes.bookingDetail, arguments: b),
+            onTap: () async {
+              await Navigator.of(
+                context,
+              ).pushNamed(AppRoutes.bookingDetail, arguments: b);
+              if (context.mounted) cubit.load();
+            },
             onCancel: () async {
               final ok = await showCancelBookingSheet(context, b);
               if (ok && context.mounted) cubit.load();

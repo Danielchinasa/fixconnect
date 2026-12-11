@@ -38,6 +38,7 @@ class _CategoryArtisansView extends StatefulWidget {
 class _CategoryArtisansViewState extends State<_CategoryArtisansView> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _showAllLocations = false;
 
   @override
   void dispose() {
@@ -74,11 +75,11 @@ class _CategoryArtisansViewState extends State<_CategoryArtisansView> {
         backgroundColor: bgColor,
         body: BlocBuilder<CategoryArtisansCubit, CategoryArtisansState>(
           builder: (context, state) {
-            final customerLoc = ArtisanLocationHelper.resolveCustomerLocation(
-              context,
-            );
+            final customerLoc = _showAllLocations
+                ? null
+                : ArtisanLocationHelper.resolveCustomerLocation(context);
             final artisans = state is CategoryArtisansLoaded
-                ? ArtisanLocationHelper.prioritize(
+                ? ArtisanLocationHelper.filterByLocation(
                     _filter(state.artisans),
                     customerLoc,
                   )
@@ -196,19 +197,32 @@ class _CategoryArtisansViewState extends State<_CategoryArtisansView> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.search_off_rounded,
+                              customerLoc != null
+                                  ? Icons.location_off_outlined
+                                  : Icons.search_off_rounded,
                               size: 48,
                               color: textColor.withOpacity(0.25),
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              _searchQuery.isEmpty
-                                  ? 'No artisans in this category yet'
-                                  : 'No artisans found',
+                              _searchQuery.isNotEmpty
+                                  ? 'No artisans found'
+                                  : customerLoc != null
+                                  ? 'No artisans in $customerLoc yet'
+                                  : 'No artisans in this category yet',
                               style: AppTextStyles.bodyMediumSemibold(
                                 color: textColor.withOpacity(0.45),
                               ),
                             ),
+                            if (customerLoc != null) ...[
+                              const SizedBox(height: 16),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    setState(() => _showAllLocations = true),
+                                icon: const Icon(Icons.public_rounded, size: 18),
+                                label: const Text('View All Locations'),
+                              ),
+                            ],
                           ],
                         ),
                       ),

@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:fix_connect_mobile/core/errors/result.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/send_otp_usecase.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/verify_otp_usecase.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -82,14 +83,18 @@ final class OtpFailure extends OtpState {
 ///   - signup   → widget calls `context.read<AuthCubit>().logIn(state.user!)`
 ///   - forgot_password → widget navigates to ResetPasswordPage
 class OtpBloc extends Bloc<OtpEvent, OtpState> {
-  OtpBloc({required VerifyOtpUseCase verifyOtpUseCase})
-    : _verifyOtpUseCase = verifyOtpUseCase,
-      super(const OtpInitial()) {
+  OtpBloc({
+    required VerifyOtpUseCase verifyOtpUseCase,
+    required SendOtpUseCase sendOtpUseCase,
+  }) : _verifyOtpUseCase = verifyOtpUseCase,
+       _sendOtpUseCase = sendOtpUseCase,
+       super(const OtpInitial()) {
     on<OtpSubmitted>(_onSubmitted);
     on<OtpResendRequested>(_onResendRequested);
   }
 
   final VerifyOtpUseCase _verifyOtpUseCase;
+  final SendOtpUseCase _sendOtpUseCase;
 
   Future<void> _onSubmitted(OtpSubmitted event, Emitter<OtpState> emit) async {
     emit(const OtpLoading());
@@ -108,8 +113,14 @@ class OtpBloc extends Bloc<OtpEvent, OtpState> {
     OtpResendRequested event,
     Emitter<OtpState> emit,
   ) async {
-    // Resend is fire-and-forget; emit a transient success so the UI can
-    // show a "code sent" toast without blocking the form.
-    emit(const OtpResendSuccess());
+    final result = await _sendOtpUseCase(
+      SendOtpParams(email: event.email, purpose: event.purpose),
+    );
+    switch (result) {
+      case Ok():
+        emit(const OtpResendSuccess());
+      case Err(:final failure):
+        emit(OtpFailure(failure.message));
+    }
   }
 }

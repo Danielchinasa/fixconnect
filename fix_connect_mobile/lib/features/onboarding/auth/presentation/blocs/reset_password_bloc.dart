@@ -15,14 +15,16 @@ sealed class ResetPasswordEvent extends Equatable {
 final class ResetPasswordSubmitted extends ResetPasswordEvent {
   const ResetPasswordSubmitted({
     required this.email,
+    required this.code,
     required this.newPassword,
   });
 
   final String email;
+  final String code;
   final String newPassword;
 
   @override
-  List<Object?> get props => [email];
+  List<Object?> get props => [email, code];
 }
 
 // ── States ────────────────────────────────────────────────────────────────────
@@ -73,7 +75,11 @@ class ResetPasswordBloc extends Bloc<ResetPasswordEvent, ResetPasswordState> {
   ) async {
     emit(const ResetPasswordLoading());
     final result = await _resetPasswordUseCase(
-      ResetPasswordParams(email: event.email, newPassword: event.newPassword),
+      ResetPasswordParams(
+        email: event.email,
+        code: event.code,
+        newPassword: event.newPassword,
+      ),
     );
     switch (result) {
       case Ok():
