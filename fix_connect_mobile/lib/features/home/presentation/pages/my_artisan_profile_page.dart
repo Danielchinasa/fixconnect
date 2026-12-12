@@ -1,3 +1,4 @@
+import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
@@ -179,6 +180,15 @@ class _MyArtisanProfileViewState extends State<_MyArtisanProfileView> {
                       ),
                     ),
                     SliverToBoxAdapter(child: AppGaps.h16),
+
+                    // ── KYC verification banner ──────────────────────────────
+                    SliverToBoxAdapter(
+                      child: _ProfileKycBanner(
+                        artisan: artisan,
+                        primary: accent,
+                        textColor: textColor,
+                      ),
+                    ),
 
                     // ── Stats row ────────────────────────────────────────────
                     SliverToBoxAdapter(
@@ -1350,6 +1360,98 @@ class _WorkSamplesCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileKycBanner extends StatelessWidget {
+  final ArtisanModel artisan;
+  final Color primary, textColor;
+
+  const _ProfileKycBanner({
+    required this.artisan,
+    required this.primary,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final kycStatus = artisan.kycStatus?.toUpperCase();
+    if (artisan.isVerified || kycStatus == 'VERIFIED') {
+      return const SizedBox.shrink();
+    }
+
+    final isPending = kycStatus == 'PENDING';
+    final isRejected = kycStatus == 'REJECTED';
+    final accentColor = isRejected
+        ? AppColors.error
+        : isPending
+        ? Colors.amber.shade700
+        : primary;
+    final title = isPending
+        ? 'Verification pending'
+        : isRejected
+        ? 'Verification rejected'
+        : 'Verify your identity';
+    final subtitle = isPending
+        ? 'Your ID & selfie are under review. Customers can book you once verified.'
+        : isRejected
+        ? (artisan.kycRejectionReason?.isNotEmpty == true
+              ? '${artisan.kycRejectionReason} Tap to resubmit.'
+              : 'Tap to resubmit your ID & selfie.')
+        : 'Submit your ID & selfie so customers can find and book you.';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: GestureDetector(
+        onTap: () async {
+          await Navigator.of(context).pushNamed(AppRoutes.artisanVerification);
+          if (context.mounted) {
+            context.read<MyArtisanProfileCubit>().load();
+          }
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: accentColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                isPending
+                    ? Icons.hourglass_top_rounded
+                    : isRejected
+                    ? Icons.error_outline_rounded
+                    : Icons.verified_user_outlined,
+                color: accentColor,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTextStyles.bodySmallSemibold(color: textColor),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: AppTextStyles.bodySmallRegular(
+                        color: textColor.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: accentColor, size: 20),
+            ],
+          ),
+        ),
       ),
     );
   }

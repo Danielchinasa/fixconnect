@@ -21,70 +21,71 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
     _Faq(
       'Getting Started',
       'How do I find an artisan?',
-      'Use the search bar on the home screen or browse service categories. You can filter by rating, specialty, and verified status to find the right match.',
+      'Use the search bar on the home screen, browse service categories, or tap the location selector to prioritize verified artisans in your area.',
     ),
     _Faq(
       'Getting Started',
       'Are artisans on FixConnect verified?',
-      'Yes. Every artisan goes through identity verification, document checks, and a background review before being listed on the platform.',
+      'Yes. Artisans must verify their email and complete identity verification (government ID and selfie review) before they appear to customers.',
     ),
     _Faq(
       'Getting Started',
       'How do I know if an artisan is available?',
-      "Each artisan profile shows their weekly availability schedule and today's open hours. You can also see if they're currently online.",
+      "Each artisan profile shows their weekly availability schedule, today's open hours, and whether they are currently online.",
     ),
     // Bookings
     _Faq(
       'Bookings',
-      'How do I book an artisan?',
-      "Open any artisan profile and tap 'Book Now'. Select your preferred date, time, address, and any notes about the job, then confirm.",
+      'How does booking and quoting work?',
+      "Open an artisan profile and tap 'Book Now' to describe the job, upload photos, and pick your date, time, and address. The artisan will review your request and send a price quote for you to accept.",
     ),
     _Faq(
       'Bookings',
-      'Can I reschedule a booking?',
-      'Yes. Open the booking from the My Bookings tab and tap Reschedule. Changes must be made at least 24 hours before the scheduled time.',
+      'How do I cancel or report an issue with a booking?',
+      "Open the booking from My Bookings and tap 'Cancel Booking' before work begins. Once a job is in progress, you can tap 'Report Worker' to freeze escrow and alert our support team.",
     ),
     _Faq(
       'Bookings',
-      'How do I cancel a booking?',
-      "Open the booking detail and tap 'Cancel Booking'. Cancellations made less than 2 hours before the scheduled time may incur a small fee.",
+      'Can I book the same artisan more than once?',
+      'Yes. You can create a new booking with an artisan at any time, even if you already have another active job with them.',
     ),
+    // Payments & Escrow
     _Faq(
-      'Bookings',
-      "What if the artisan doesn't show up?",
-      "Contact our support team immediately. We will help you reschedule at no extra cost or issue a full refund if the artisan fails to show.",
-    ),
-    // Payments
-    _Faq(
-      'Payments',
+      'Payments & Escrow',
       'What payment methods are accepted?',
-      'We accept Visa, Mastercard, Verve, and bank transfers. You can save multiple payment methods under Profile → Payment Methods.',
+      'You can pay securely in-app using debit/credit cards, bank transfers, or USSD via our payment partners (Paystack and Flutterwave).',
     ),
     _Faq(
-      'Payments',
-      'When am I charged?',
-      'Payment is only processed after the job is marked complete. Your card is held on file but not charged until you confirm the work is done.',
+      'Payments & Escrow',
+      'How does escrow payment protection work?',
+      'When you accept a quote and pay, your funds are held safely in escrow while the artisan completes the job. Once the artisan uploads proof-of-work photos and marks the job complete, you have 24 hours to inspect the work and release payment.',
     ),
     _Faq(
-      'Payments',
-      'How do I request a refund?',
-      'Refund requests must be submitted within 48 hours of job completion. Open the booking detail and tap Contact Support to start the process.',
+      'Payments & Escrow',
+      'How do disputes and refunds work?',
+      "If the work is incomplete or unsatisfactory, tap 'Raise a Dispute' on the Confirm Job Done screen within 24 hours (or 'Report Worker' while in progress). Escrowed funds remain frozen while our team reviews the evidence.",
+    ),
+    // For Artisans
+    _Faq(
+      'For Artisans',
+      'Why am I not visible to customers yet?',
+      'Make sure your email is verified, your artisan profile is set up, and your KYC verification (ID and selfie) has been approved under Profile -> Verification.',
+    ),
+    _Faq(
+      'For Artisans',
+      'When do I get paid for a completed job?',
+      'After you upload proof-of-work photos and mark a job complete, payout is released to your registered bank account (minus platform commission) as soon as the customer confirms or after the 24-hour confirmation window passes.',
     ),
     // Account
     _Faq(
       'Account',
-      'How do I update my profile?',
-      'Go to Profile → Edit Profile to update your name, phone number, profile photo, and other personal details.',
-    ),
-    _Faq(
-      'Account',
-      'Can I use FixConnect on multiple devices?',
-      'Yes. Your account syncs across all devices. Simply log in with your email and password on any device.',
+      'How do I update my profile or password?',
+      'Go to Profile -> Edit Profile to update your personal details, or Settings -> Security -> Change Password to reset your password via email OTP.',
     ),
     _Faq(
       'Account',
       'How do I delete my account?',
-      'To delete your account, contact us at support@fixconnect.ng. Note that deletion is permanent and cannot be undone.',
+      'To request account deletion, email support@fixconnect.ng from your registered email address. Note that deletion is permanent, subject to legal and transaction record retention.',
     ),
   ];
 
@@ -274,7 +275,7 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
                     ),
                     AppGaps.h4,
                     Text(
-                      'Our team is available Mon–Sat, 8 AM–8 PM.',
+                      'Our team is available Mon to Sat, 8 AM to 8 PM.',
                       style: AppTextStyles.bodySmallRegular(
                         color: textColor.withValues(alpha: 0.6),
                       ),
@@ -282,19 +283,26 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
                     ),
                     const SizedBox(height: 16),
                     _ContactBtn(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      label: 'Chat with Us',
-                      primary: primary,
-                      filled: true,
-                      onTap: () {},
-                    ),
-                    AppGaps.h8,
-                    _ContactBtn(
                       icon: Icons.mail_outline_rounded,
                       label: 'support@fixconnect.ng',
                       primary: primary,
-                      filled: false,
-                      onTap: () {},
+                      filled: true,
+                      onTap: () {
+                        Clipboard.setData(
+                          const ClipboardData(text: 'support@fixconnect.ng'),
+                        );
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: const Text(
+                                'Support email copied to clipboard',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                              backgroundColor: primary,
+                            ),
+                          );
+                      },
                     ),
                   ],
                 ),

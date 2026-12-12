@@ -119,7 +119,10 @@ Future<void> initDependencies() async {
     ),
   );
   sl.registerFactory<OtpBloc>(
-    () => OtpBloc(verifyOtpUseCase: sl<VerifyOtpUseCase>()),
+    () => OtpBloc(
+      verifyOtpUseCase: sl<VerifyOtpUseCase>(),
+      sendOtpUseCase: sl<SendOtpUseCase>(),
+    ),
   );
   sl.registerFactory<ForgotPasswordBloc>(
     () =>

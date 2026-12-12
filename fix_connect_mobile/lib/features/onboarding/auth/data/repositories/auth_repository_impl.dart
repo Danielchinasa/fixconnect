@@ -46,6 +46,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required String phone,
     required String password,
     String role = 'CUSTOMER',
+    String? city,
   }) => _safeCall(
     () => _remoteDataSource.signup(
       firstName: firstName,
@@ -54,6 +55,7 @@ class AuthRepositoryImpl implements AuthRepository {
       phone: phone,
       password: password,
       role: role,
+      city: city,
     ),
   );
 
@@ -89,10 +91,14 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Result<void>> resetPassword({
     required String email,
+    required String code,
     required String newPassword,
   }) => _safeCall(
-    () =>
-        _remoteDataSource.resetPassword(email: email, newPassword: newPassword),
+    () => _remoteDataSource.resetPassword(
+      email: email,
+      code: code,
+      newPassword: newPassword,
+    ),
   );
 
   @override

@@ -9,6 +9,7 @@ import 'package:fix_connect_mobile/core/constants/integer_constants.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/core/widgets/input_primary.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/section_header.dart';
+import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:flutter/material.dart';
@@ -366,13 +367,22 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     primary: primary,
                     padding: EdgeInsets.zero,
                   ),
-                  InputPrimary(
-                    controller: _cityCtrl,
-                    focusNode: _cityFocus,
-                    label: 'City',
-                    prefixIcon: Icon(
-                      Icons.location_city_outlined,
-                      color: primary,
+                  GestureDetector(
+                    onTap: () => _showCityPicker(primary, textColor),
+                    child: AbsorbPointer(
+                      child: InputPrimary(
+                        controller: _cityCtrl,
+                        focusNode: _cityFocus,
+                        label: 'City',
+                        prefixIcon: Icon(
+                          Icons.location_city_outlined,
+                          color: primary,
+                        ),
+                        suffixIcon: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: primary,
+                        ),
+                      ),
                     ),
                   ),
                   _GenderDropdown(
@@ -410,6 +420,67 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showCityPicker(Color primary, Color textColor) {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.custom24),
+        ),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Select your city',
+                style: AppTextStyles.bodyLargeBold(color: textColor),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: ArtisanLocationHelper.supportedCities
+                      .map(
+                        (city) => ListTile(
+                          leading: Icon(
+                            Icons.location_on_outlined,
+                            color: primary,
+                          ),
+                          title: Text(
+                            city,
+                            style: AppTextStyles.bodyMediumMedium(
+                              color: textColor,
+                            ),
+                          ),
+                          trailing:
+                              _cityCtrl.text.trim().toLowerCase() ==
+                                  city.toLowerCase()
+                              ? Icon(Icons.check, color: primary)
+                              : null,
+                          contentPadding: EdgeInsets.zero,
+                          onTap: () {
+                            setState(() {
+                              _cityCtrl.text = city;
+                              _hasChanges = true;
+                            });
+                            Navigator.pop(sheetCtx);
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ],
           ),
         ),
       ),

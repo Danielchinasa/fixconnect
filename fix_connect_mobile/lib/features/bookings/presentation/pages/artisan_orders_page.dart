@@ -311,32 +311,48 @@ class _OrderList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (orders.isEmpty) {
-      return _EmptyState(
-        icon: emptyIcon,
-        message: emptyMessage,
-        subtitle: emptySubtitle,
-        textColor: textColor,
-        primary: primary,
-      );
-    }
-    return ListView.builder(
-      padding: EdgeInsets.only(bottom: AppSpacing.custom16),
-      itemCount: orders.length,
-      itemBuilder: (_, i) => ArtisanOrderCard(
-        booking: orders[i],
-        textColor: textColor,
-        surfaceColor: surfaceColor,
-        isDark: isDark,
-        onTap: () async {
-          await Navigator.of(
-            context,
-          ).pushNamed(AppRoutes.bookingDetail, arguments: orders[i]);
-          if (context.mounted) {
-            context.read<ArtisanOrdersCubit>().load(silent: true);
-          }
-        },
-      ),
+    return RefreshIndicator(
+      color: primary,
+      onRefresh: () => context.read<ArtisanOrdersCubit>().load(silent: true),
+      child: orders.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              children: [
+                SizedBox(
+                  height: MediaQuery.of(context).size.height * 0.45,
+                  child: _EmptyState(
+                    icon: emptyIcon,
+                    message: emptyMessage,
+                    subtitle: emptySubtitle,
+                    textColor: textColor,
+                    primary: primary,
+                  ),
+                ),
+              ],
+            )
+          : ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: EdgeInsets.only(bottom: AppSpacing.custom16),
+              itemCount: orders.length,
+              itemBuilder: (_, i) => ArtisanOrderCard(
+                booking: orders[i],
+                textColor: textColor,
+                surfaceColor: surfaceColor,
+                isDark: isDark,
+                onTap: () async {
+                  await Navigator.of(
+                    context,
+                  ).pushNamed(AppRoutes.bookingDetail, arguments: orders[i]);
+                  if (context.mounted) {
+                    context.read<ArtisanOrdersCubit>().load(silent: true);
+                  }
+                },
+              ),
+            ),
     );
   }
 }

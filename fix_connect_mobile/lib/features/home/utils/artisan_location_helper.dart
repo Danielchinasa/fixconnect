@@ -9,6 +9,20 @@ class ArtisanLocationHelper {
 
   static const allLocationsLabel = 'All Locations';
 
+  /// Supported Nigerian cities/states on the platform.
+  static const List<String> supportedCities = [
+    'Abuja',
+    'Lagos',
+    'Plateau',
+    'Kaduna',
+    'Ilorin',
+    'Abia',
+    'Port Harcourt',
+    'Ibadan',
+    'Enugu',
+    'Kano',
+  ];
+
   /// Active location chosen in the home picker or synced from the user's address.
   static String? selectedLocation;
 
@@ -30,34 +44,24 @@ class ArtisanLocationHelper {
     return null;
   }
 
-  /// Builds a deduplicated location list from [artisans] and [extra] locations,
-  /// always starting with [allLocationsLabel].
-  static List<String> buildLocationOptions(
-    List<ArtisanModel> artisans, {
-    Iterable<String> extra = const [],
-  }) {
-    final seen = <String>{};
-    final values = <String>[];
+  /// Returns the location picker options: [allLocationsLabel] followed by
+  /// the supported cities.
+  static List<String> buildLocationOptions() {
+    return [allLocationsLabel, ...supportedCities];
+  }
 
-    void addIfValid(String raw) {
-      final trimmed = raw.trim();
-      if (trimmed.isEmpty ||
-          trimmed.toLowerCase() == allLocationsLabel.toLowerCase()) {
-        return;
-      }
-      final key = trimmed.toLowerCase();
-      if (seen.add(key)) values.add(trimmed);
-    }
+  /// Filters [artisans] to those matching [customerLocation] when a specific
+  /// city/location is selected, sorted with strongest matches first.
+  /// When [customerLocation] is empty or [allLocationsLabel], returns all.
+  static List<ArtisanModel> filterByLocation(
+    List<ArtisanModel> artisans,
+    String? customerLocation,
+  ) {
+    final loc = customerLocation?.trim() ?? '';
+    if (loc.isEmpty || loc == allLocationsLabel) return artisans;
 
-    for (final loc in extra) {
-      addIfValid(loc);
-    }
-    for (final a in artisans) {
-      addIfValid(a.location);
-    }
-
-    values.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    return [allLocationsLabel, ...values];
+    final matches = artisans.where((a) => matchScore(a, loc) > 0).toList();
+    return prioritize(matches, loc);
   }
 
   /// Returns a new list with artisans matching [customerLocation] placed first,

@@ -1,7 +1,6 @@
 import 'package:fix_connect_mobile/core/network/api_client.dart';
 import 'package:fix_connect_mobile/features/home/data/models/review_model.dart';
 import 'package:fix_connect_mobile/features/profile/data/models/my_review.dart';
-import 'package:flutter/foundation.dart';
 
 abstract interface class ReviewsRemoteDataSource {
   Future<List<MyReview>> getMyReviews();
@@ -42,8 +41,6 @@ class ReviewsRemoteDataSourceImpl implements ReviewsRemoteDataSource {
     final response = await _api.get<dynamic>(
       '/reviews/artisan/$artisanProfileId',
     );
-    // TODO: remove debug log
-    debugPrint('🔍 artisan reviews response: ${response.data}');
     return _parseList(response.data, ReviewModel.fromJson);
   }
 }

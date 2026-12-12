@@ -14,6 +14,7 @@ abstract interface class AuthRemoteDataSource {
     required String phone,
     required String password,
     String role = 'CUSTOMER',
+    String? city,
   });
 
   Future<UserDto?> verifyOtp({required String email, required String code});
@@ -26,6 +27,7 @@ abstract interface class AuthRemoteDataSource {
 
   Future<void> resetPassword({
     required String email,
+    required String code,
     required String newPassword,
   });
 
@@ -64,6 +66,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String phone,
     required String password,
     String role = 'CUSTOMER',
+    String? city,
   }) async {
     await _api.post<Map<String, dynamic>>(
       ApiConstants.signup,
@@ -74,6 +77,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         if (phone.isNotEmpty) 'phone': phone,
         'password': password,
         'role': role.toUpperCase(),
+        if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
       },
     );
   }
@@ -127,11 +131,12 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> resetPassword({
     required String email,
+    required String code,
     required String newPassword,
   }) async {
     await _api.post<void>(
       ApiConstants.resetPassword,
-      data: {'email': email, 'new_password': newPassword},
+      data: {'email': email, 'code': code, 'newPassword': newPassword},
     );
   }
 

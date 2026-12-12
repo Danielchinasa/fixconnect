@@ -164,6 +164,18 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
 
   /// Launch Flutterwave Standard SDK checkout (handles UI in-app).
   Future<void> _chargeWithFlutterwave(BuildContext context) async {
+    if (FlutterwaveConfig.publicKey.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Payment gateway key is not configured for this build.',
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
     final cubit = context.read<EscrowPaymentCubit>();
 
     // Step 1: Call backend to create payment record and get the tx_ref.

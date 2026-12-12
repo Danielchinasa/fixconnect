@@ -7,6 +7,7 @@ import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/core/widgets/input_primary.dart';
+import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/models/otp_args.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
@@ -27,6 +28,7 @@ class _SignupPageState extends State<SignupPage> {
   final _lastNameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  final _cityCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
 
@@ -34,6 +36,7 @@ class _SignupPageState extends State<SignupPage> {
   final _lastNameFocus = FocusNode();
   final _emailFocus = FocusNode();
   final _phoneFocus = FocusNode();
+  final _cityFocus = FocusNode();
   final _passwordFocus = FocusNode();
   final _confirmPasswordFocus = FocusNode();
 
@@ -48,6 +51,7 @@ class _SignupPageState extends State<SignupPage> {
       _lastNameCtrl.text.trim().isNotEmpty &&
       _emailCtrl.text.trim().isNotEmpty &&
       _phoneCtrl.text.trim().isNotEmpty &&
+      _cityCtrl.text.trim().isNotEmpty &&
       _passwordCtrl.text.length >= 6 &&
       _passwordsMatch;
 
@@ -58,6 +62,7 @@ class _SignupPageState extends State<SignupPage> {
     _lastNameCtrl.addListener(_onChanged);
     _emailCtrl.addListener(_onChanged);
     _phoneCtrl.addListener(_onChanged);
+    _cityCtrl.addListener(_onChanged);
     _passwordCtrl.addListener(_onChanged);
     _confirmPasswordCtrl.addListener(_onChanged);
   }
@@ -78,15 +83,76 @@ class _SignupPageState extends State<SignupPage> {
     _lastNameCtrl.dispose();
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
+    _cityCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmPasswordCtrl.dispose();
     _firstNameFocus.dispose();
     _lastNameFocus.dispose();
     _emailFocus.dispose();
     _phoneFocus.dispose();
+    _cityFocus.dispose();
     _passwordFocus.dispose();
     _confirmPasswordFocus.dispose();
     super.dispose();
+  }
+
+  void _showCityPicker(Color accent) {
+    final textColor = context.textColor;
+    showModalBottomSheet<void>(
+      context: context,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppSpacing.custom24),
+        ),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Select your city',
+                style: AppTextStyles.bodyLargeBold(color: textColor),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: ArtisanLocationHelper.supportedCities
+                      .map(
+                        (city) => ListTile(
+                          leading: Icon(
+                            Icons.location_on_outlined,
+                            color: accent,
+                          ),
+                          title: Text(
+                            city,
+                            style: AppTextStyles.bodyMediumMedium(
+                              color: textColor,
+                            ),
+                          ),
+                          trailing:
+                              _cityCtrl.text.trim().toLowerCase() ==
+                                  city.toLowerCase()
+                              ? Icon(Icons.check, color: accent)
+                              : null,
+                          contentPadding: EdgeInsets.zero,
+                          onTap: () {
+                            _cityCtrl.text = city;
+                            Navigator.pop(sheetCtx);
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _goBackToLogin() {
@@ -102,6 +168,7 @@ class _SignupPageState extends State<SignupPage> {
         phone: _phoneCtrl.text.trim(),
         password: _passwordCtrl.text,
         role: _selectedRole,
+        city: _cityCtrl.text.trim(),
       ),
     );
   }
@@ -253,6 +320,27 @@ class _SignupPageState extends State<SignupPage> {
                           prefixIcon: Icon(
                             Icons.mail_outline_rounded,
                             color: accent,
+                          ),
+                        ),
+                        AppGaps.h10,
+
+                        // ── City ────────────────────────────────────────────
+                        GestureDetector(
+                          onTap: () => _showCityPicker(accent),
+                          child: AbsorbPointer(
+                            child: InputPrimary(
+                              focusNode: _cityFocus,
+                              controller: _cityCtrl,
+                              label: 'Select your city',
+                              prefixIcon: Icon(
+                                Icons.location_on_outlined,
+                                color: accent,
+                              ),
+                              suffixIcon: Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: accent,
+                              ),
+                            ),
                           ),
                         ),
                         AppGaps.h10,

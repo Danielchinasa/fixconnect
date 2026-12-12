@@ -35,6 +35,7 @@ class NotificationModel {
   final NotificationType type;
   final String title;
   final String body;
+  final String? bookingId;
   final DateTime time;
   bool isRead;
 
@@ -43,6 +44,7 @@ class NotificationModel {
     required this.type,
     required this.title,
     required this.body,
+    this.bookingId,
     required this.time,
     this.isRead = false,
   });
@@ -64,6 +66,7 @@ class NotificationModel {
       type: type,
       title: json['title'] as String? ?? '',
       body: json['body'] as String? ?? '',
+      bookingId: json['bookingId'] as String?,
       time: DateTime.tryParse(
             (json['createdAt'] ?? json['sentAt']) as String? ?? '',
           ) ??

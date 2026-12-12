@@ -3,6 +3,7 @@ import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/my_artisan_profile_cubit.dart';
+import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -55,6 +56,62 @@ class _EditArtisanProfileSheetState extends State<EditArtisanProfileSheet> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  void _showCityPicker(Color primary, Color textColor) {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Select your city',
+                style: AppTextStyles.bodyLargeBold(color: textColor),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: ArtisanLocationHelper.supportedCities
+                      .map(
+                        (city) => ListTile(
+                          leading: Icon(
+                            Icons.location_on_outlined,
+                            color: primary,
+                          ),
+                          title: Text(
+                            city,
+                            style: AppTextStyles.bodyMediumMedium(
+                              color: textColor,
+                            ),
+                          ),
+                          trailing:
+                              _locationCtrl.text.trim().toLowerCase() ==
+                                  city.toLowerCase()
+                              ? Icon(Icons.check, color: primary)
+                              : null,
+                          contentPadding: EdgeInsets.zero,
+                          onTap: () {
+                            setState(() => _locationCtrl.text = city);
+                            Navigator.pop(sheetCtx);
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _submit() {
@@ -190,13 +247,18 @@ class _EditArtisanProfileSheetState extends State<EditArtisanProfileSheet> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      _Field(
-                        label: 'Location',
-                        controller: _locationCtrl,
-                        textColor: textColor,
-                        surfaceColor: surfaceColor,
-                        isDark: isDark,
-                        hint: 'e.g. Lagos, Nigeria',
+                      GestureDetector(
+                        onTap: () => _showCityPicker(primary, textColor),
+                        child: AbsorbPointer(
+                          child: _Field(
+                            label: 'City / Location',
+                            controller: _locationCtrl,
+                            textColor: textColor,
+                            surfaceColor: surfaceColor,
+                            isDark: isDark,
+                            hint: 'Select your city',
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       _Field(
