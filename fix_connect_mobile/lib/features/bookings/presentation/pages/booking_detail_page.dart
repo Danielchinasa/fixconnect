@@ -353,6 +353,23 @@ class BookingDetailPage extends StatelessWidget {
             if (booking.notes != null && booking.notes!.isNotEmpty)
               SliverToBoxAdapter(child: const SizedBox(height: 12)),
 
+            // ── Customer reference photos ────────────────────────────────
+            if (booking.imageUrls.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: _Section(
+                  title: 'Reference Photos',
+                  surfaceColor: surfaceColor,
+                  textColor: textColor,
+                  child: _PhotoGalleryStrip(
+                    imageUrls: booking.imageUrls,
+                    textColor: textColor,
+                    primary: primary,
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            ],
+
             // ── Service details ──────────────────────────────────────────
             SliverToBoxAdapter(
               child: _Section(
@@ -425,6 +442,27 @@ class BookingDetailPage extends StatelessWidget {
                         style: AppTextStyles.bodyMediumMedium(color: textColor),
                       ),
                     ),
+                    if (booking.address.isNotEmpty)
+                      _CircleBtn(
+                        icon: Icons.copy_rounded,
+                        color: primary,
+                        onTap: () {
+                          Clipboard.setData(
+                            ClipboardData(text: booking.address),
+                          );
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: const Text(
+                                  'Address copied to clipboard',
+                                  style: TextStyle(color: Colors.white),
+                                ),
+                                backgroundColor: primary,
+                              ),
+                            );
+                        },
+                      ),
                   ],
                 ),
               ),
@@ -502,21 +540,6 @@ class _ArtisanSection extends StatelessWidget {
               ],
             ),
           ),
-          Row(
-            children: [
-              _CircleBtn(
-                icon: Icons.call_rounded,
-                color: AppColors.secondary,
-                onTap: () {},
-              ),
-              const SizedBox(width: 8),
-              _CircleBtn(
-                icon: Icons.chat_bubble_rounded,
-                color: primary,
-                onTap: () {},
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -586,21 +609,26 @@ class _CustomerSection extends StatelessWidget {
               ],
             ),
           ),
-          Row(
-            children: [
-              _CircleBtn(
-                icon: Icons.call_rounded,
-                color: AppColors.secondary,
-                onTap: () {},
-              ),
-              const SizedBox(width: 8),
-              _CircleBtn(
-                icon: Icons.chat_bubble_rounded,
-                color: primary,
-                onTap: () {},
-              ),
-            ],
-          ),
+          if (booking.customerPhone != null &&
+              booking.customerPhone!.isNotEmpty)
+            _CircleBtn(
+              icon: Icons.call_rounded,
+              color: AppColors.secondary,
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: booking.customerPhone!));
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Phone copied: ${booking.customerPhone}',
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      backgroundColor: primary,
+                    ),
+                  );
+              },
+            ),
         ],
       ),
     );
@@ -1921,50 +1949,10 @@ class _WorkDoneSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (proofImageUrls.isNotEmpty)
-            SizedBox(
-              height: 120,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: proofImageUrls.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (context, index) {
-                  final url = proofImageUrls[index];
-                  return GestureDetector(
-                    onTap: () => _openPreview(context, index),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        width: 120,
-                        height: 120,
-                        color: textColor.withValues(alpha: 0.06),
-                        child: Image.network(
-                          url,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (_, child, progress) {
-                            if (progress == null) return child;
-                            return Center(
-                              child: SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: primary,
-                                ),
-                              ),
-                            );
-                          },
-                          errorBuilder: (_, __, ___) => Center(
-                            child: Icon(
-                              Icons.broken_image_outlined,
-                              color: textColor.withValues(alpha: 0.4),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
+            _PhotoGalleryStrip(
+              imageUrls: proofImageUrls,
+              textColor: textColor,
+              primary: primary,
             ),
           if (proofImageUrls.isNotEmpty &&
               completionNote != null &&
@@ -2000,6 +1988,66 @@ class _WorkDoneSection extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PhotoGalleryStrip extends StatelessWidget {
+  final List<String> imageUrls;
+  final Color textColor, primary;
+
+  const _PhotoGalleryStrip({
+    required this.imageUrls,
+    required this.textColor,
+    required this.primary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 120,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: imageUrls.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final url = imageUrls[index];
+          return GestureDetector(
+            onTap: () => _openPreview(context, index),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 120,
+                height: 120,
+                color: textColor.withValues(alpha: 0.06),
+                child: Image.network(
+                  url,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (_, child, progress) {
+                    if (progress == null) return child;
+                    return Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: primary,
+                        ),
+                      ),
+                    );
+                  },
+                  errorBuilder: (_, __, ___) => Center(
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      color: textColor.withValues(alpha: 0.4),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   void _openPreview(BuildContext context, int initialIndex) {
     showDialog<void>(
@@ -2011,13 +2059,13 @@ class _WorkDoneSection extends StatelessWidget {
           children: [
             PageView.builder(
               controller: PageController(initialPage: initialIndex),
-              itemCount: proofImageUrls.length,
+              itemCount: imageUrls.length,
               itemBuilder: (_, index) => InteractiveViewer(
                 minScale: 0.8,
                 maxScale: 4,
                 child: Center(
                   child: Image.network(
-                    proofImageUrls[index],
+                    imageUrls[index],
                     fit: BoxFit.contain,
                     errorBuilder: (_, __, ___) => const Icon(
                       Icons.broken_image_outlined,

@@ -6,22 +6,32 @@ import 'dart:io' show Platform;
 class ApiConstants {
   // ── Base ────────────────────────────────────────────────────────────────────
   // Priority order:
-  //   1. --dart-define=BASE_URL=<url>  (always wins — use for production / CI)
-  //   2. Auto-detect at runtime:
-  //        Android emulator  → 10.0.2.2  (emulator's built-in alias for the host Mac)
-  //        iOS Simulator     → localhost  (shares the Mac's network stack)
-  //        Physical device   → pass BASE_URL manually with the Mac's LAN IP
+  //   1. --dart-define=BASE_URL=<url>  (always wins, e.g. USB phone localhost)
+  //   2. --dart-define=USE_LOCAL=true  (or flip _useLocal defaultValue below)
+  //        Android emulator  -> http://10.0.2.2:3000/api/v1
+  //        iOS Simulator     -> http://localhost:3000/api/v1
+  //   3. Default live Render backend:
+  //        https://fixconnect-api.onrender.com/api/v1
+  static const _liveBaseUrl = 'https://fixconnect-api.onrender.com/api/v1';
+
+  // Flip defaultValue to true when developing against your local Postgres DB.
+  // ignore: do_not_use_environment
+  static const bool _useLocal = bool.fromEnvironment(
+    'USE_LOCAL',
+    defaultValue: false,
+  );
+
+  static String get _localBaseUrl {
+    final host = _Platform.isAndroid ? '10.0.2.2' : 'localhost';
+    return 'http://$host:3000/api/v1';
+  }
+
   static String get baseUrl {
     // ignore: do_not_use_environment
     const envUrl = String.fromEnvironment('BASE_URL');
     if (envUrl.isNotEmpty) return envUrl;
 
-    // Detect the platform at runtime so developers don't have to remember
-    // to pass --dart-define when switching between emulator and simulator.
-    // 10.0.2.2 is the Android emulator's special alias for the host machine.
-    // Plain "localhost" inside the emulator resolves to the emulator itself.
-    final host = _Platform.isAndroid ? '10.0.2.2' : 'localhost';
-    return 'http://$host:3000/api/v1';
+    return _useLocal ? _localBaseUrl : _liveBaseUrl;
   }
 
   // ── Auth ────────────────────────────────────────────────────────────────────
