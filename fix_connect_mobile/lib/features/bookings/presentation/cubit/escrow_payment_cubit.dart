@@ -93,6 +93,7 @@ class EscrowPaymentCubit extends Cubit<EscrowPaymentState> {
         if (status == 'SUCCESSFUL' ||
             status == 'PAID' ||
             status == 'ESCROWED' ||
+            status == 'ESCROW_FUNDED' ||
             status == 'HELD') {
           emit(const EscrowPaymentSuccess());
           return;

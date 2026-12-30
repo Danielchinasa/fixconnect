@@ -89,8 +89,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ── Escrow explainer ─────────────────────────────────────
+                  // ── Escrow & Deposit Protection explainer ────────────────
                   _EscrowInfoBanner(
+                    booking: booking,
                     textColor: textColor,
                     surfaceColor: surfaceColor,
                     primary: primary,
@@ -114,8 +115,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
                   ),
                   AppGaps.h24,
 
-                  // ── How escrow works ─────────────────────────────────────
+                  // ── How safe payment works (adapts to deposit vs standard)
                   _EscrowTimeline(
+                    booking: booking,
                     textColor: textColor,
                     surfaceColor: surfaceColor,
                     primary: primary,
@@ -125,9 +127,12 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
                   // ── Pay button ───────────────────────────────────────────
                   ButtonPrimary(
                     text: isPaid
-                        ? 'Payment Successful ✓'
-                        : 'Pay ${booking.totalPrice} Safely',
-                    bgColor: isPaid ? AppColors.secondary : primary,
+                        ? 'Payment Completed'
+                        : 'Pay ${booking.totalPrice} Now',
+                    leadingIcon: isPaid
+                        ? Icons.check_circle_rounded
+                        : Icons.lock_rounded,
+                    bgColor: isPaid ? AppColors.success : primary,
                     isLoading: isLoading,
                     enabled: !isLoading && !isPaid,
                     onTap: () => _chargeWithFlutterwave(context),
@@ -144,9 +149,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Secured by Flutterwave',
+                          'Secured by Flutterwave · FixConnect Protection',
                           style: AppTextStyles.bodySmallMedium(
-                            color: textColor.withValues(alpha: 0.4),
+                            color: textColor.withValues(alpha: 0.45),
                           ),
                         ),
                       ],
@@ -197,7 +202,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
     }
 
     // Parse amount from booking (remove currency symbol and commas)
-    final rawPrice = booking.totalPrice.replaceAll(RegExp(r'[₦,\s]'), '');
+    final rawPrice = booking.totalAmount != null
+        ? booking.totalAmount!.toStringAsFixed(0)
+        : booking.totalPrice.replaceAll(RegExp(r'[₦,\s]'), '');
 
     final customer = Customer(name: name, phoneNumber: phone, email: email);
 
@@ -211,7 +218,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       customer: customer,
       paymentOptions: 'ussd, card, banktransfer, barter, payattitude',
       customization: Customization(
-        title: 'FixConnect Escrow Payment',
+        title: 'FixConnect Safe Payment',
         description: 'Payment for ${booking.service} by ${booking.artisanName}',
       ),
       isTestMode: FlutterwaveConfig.isTestMode,
@@ -226,7 +233,6 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       );
 
       if (response.status == 'successful' || response.status == 'completed') {
-        // Verify with backend
         await cubit.verifyAfterCharge(
           bookingId: booking.id,
           txRef: response.txRef ?? txRef,
@@ -262,8 +268,8 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
     final primary = context.primary;
     final textColor = context.textColor;
     final bgColor = context.bgColor;
+    final firstName = booking.artisanName.split(' ').first;
 
-    // Dismiss any existing bottom sheet first
     Navigator.of(context).popUntil((route) => route is! PopupRoute);
 
     showModalBottomSheet<void>(
@@ -283,12 +289,12 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: AppColors.secondary.withValues(alpha: 0.12),
+                color: AppColors.success.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.shield_rounded,
-                color: AppColors.secondary,
+                color: AppColors.success,
                 size: 32,
               ),
             ),
@@ -299,34 +305,40 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
             ),
             AppGaps.h8,
             Text(
-              'Your ${booking.totalPrice} is safely held in escrow. '
-              '${booking.artisanName.split(' ').first} has been notified '
-              'and will begin work as scheduled.',
+              booking.hasMaterialDeposit
+                  ? 'Your ${booking.totalPrice} is secured! $firstName has received '
+                        'the ${booking.formattedDeposit} materials deposit to buy your items '
+                        'and will upload a receipt photo once purchased.'
+                  : 'Your ${booking.totalPrice} is safely held in FixConnect Escrow. '
+                        '$firstName has been notified and will begin work as scheduled.',
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyMediumRegular(
                 color: textColor.withValues(alpha: 0.65),
               ),
             ),
-            AppGaps.h8,
+            AppGaps.h10,
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.secondary.withValues(alpha: 0.08),
+                color: AppColors.cyprus.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    color: AppColors.secondary,
+                  const Icon(
+                    Icons.verified_user_rounded,
+                    color: AppColors.cyprus,
                     size: 18,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Funds will be released to the artisan only after you confirm the job is complete.',
+                      booking.hasMaterialDeposit
+                          ? 'Your ${booking.formattedDeposit} deposit is insured by FixConnect Deposit Protection, and your ${booking.formattedBalance} workmanship pay stays locked until you confirm the job is done.'
+                          : 'Funds will be released to $firstName only after you confirm the job is complete.',
                       style: AppTextStyles.bodySmallMedium(
-                        color: AppColors.secondary,
+                        color: textColor.withValues(alpha: 0.8),
                       ),
                     ),
                   ),
@@ -356,9 +368,11 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
 // ── Escrow Info Banner ────────────────────────────────────────────────────────
 
 class _EscrowInfoBanner extends StatelessWidget {
+  final BookingModel booking;
   final Color textColor, surfaceColor, primary;
 
   const _EscrowInfoBanner({
+    required this.booking,
     required this.textColor,
     required this.surfaceColor,
     required this.primary,
@@ -383,7 +397,7 @@ class _EscrowInfoBanner extends StatelessWidget {
               color: primary.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(Icons.shield_rounded, color: primary, size: 20),
+            child: Icon(Icons.verified_user_rounded, color: primary, size: 20),
           ),
           SizedBox(width: AppSpacing.custom12),
           Expanded(
@@ -391,15 +405,19 @@ class _EscrowInfoBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Protected by Escrow',
+                  booking.hasMaterialDeposit
+                      ? 'Protected Materials + Escrow'
+                      : 'Protected by Safe Escrow',
                   style: AppTextStyles.bodyMediumBold(color: primary),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Your payment is held securely until the job is done. '
-                  'You only release funds when you\'re satisfied.',
+                  booking.hasMaterialDeposit
+                      ? 'You pay once safely into FixConnect. The verified worker gets ${booking.formattedDeposit} right away to buy your items (with receipt photo required and 100% insured by FixConnect Protection). Your ${booking.formattedBalance} workmanship pay stays locked until done.'
+                      : 'Your payment is held securely until the job is done. '
+                            'You only release funds when you\'re satisfied.',
                   style: AppTextStyles.bodySmallRegular(
-                    color: textColor.withValues(alpha: 0.65),
+                    color: textColor.withValues(alpha: 0.68),
                   ),
                 ),
               ],
@@ -489,6 +507,8 @@ class _PaymentBreakdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasDeposit = booking.hasMaterialDeposit;
+
     return Container(
       padding: EdgeInsets.all(AppSpacing.custom16),
       decoration: BoxDecoration(
@@ -503,25 +523,58 @@ class _PaymentBreakdown extends StatelessWidget {
             style: AppTextStyles.bodyLargeBold(color: textColor),
           ),
           AppGaps.h16,
-          _SummaryRow(
-            label: 'Service fee',
-            value: booking.totalPrice,
-            textColor: textColor,
-          ),
-          const SizedBox(height: 10),
-          _SummaryRow(
-            label: 'Escrow protection',
-            value: 'Free',
-            textColor: textColor,
-            valueColor: AppColors.secondary,
-          ),
-          const SizedBox(height: 10),
-          _SummaryRow(
-            label: 'Platform fee',
-            value: 'Included',
-            textColor: textColor,
-            valueColor: textColor.withValues(alpha: 0.45),
-          ),
+          if (hasDeposit) ...[
+            _SummaryRow(
+              label: 'Service Fee (Held in Escrow)',
+              value: booking.formattedLabor,
+              textColor: textColor,
+            ),
+            const SizedBox(height: 10),
+            _SummaryRow(
+              label: 'Materials Advance (Paid Upfront)',
+              value: booking.formattedMaterials,
+              textColor: textColor,
+            ),
+            if (booking.materialsDescription != null &&
+                booking.materialsDescription!.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Items: ${booking.materialsDescription}',
+                style: AppTextStyles.bodySmallRegular(
+                  color: textColor.withValues(alpha: 0.55),
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            _SummaryRow(
+              label: 'Buyer Protection',
+              value: 'Included',
+              textColor: textColor,
+              valueColor: AppColors.success,
+            ),
+          ] else ...[
+            _SummaryRow(
+              label: booking.customerProvidesMaterials
+                  ? 'Service Fee (Customer Supplies Materials)'
+                  : 'Service Fee',
+              value: booking.totalPrice,
+              textColor: textColor,
+            ),
+            const SizedBox(height: 10),
+            _SummaryRow(
+              label: 'Escrow protection',
+              value: 'Free',
+              textColor: textColor,
+              valueColor: AppColors.success,
+            ),
+            const SizedBox(height: 10),
+            _SummaryRow(
+              label: 'Platform fee',
+              value: 'Included',
+              textColor: textColor,
+              valueColor: textColor.withValues(alpha: 0.45),
+            ),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Divider(height: 1, color: textColor.withValues(alpha: 0.1)),
@@ -530,7 +583,7 @@ class _PaymentBreakdown extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Total',
+                'Total Due Now',
                 style: AppTextStyles.bodyLargeBold(color: textColor),
               ),
               Text(
@@ -539,6 +592,22 @@ class _PaymentBreakdown extends StatelessWidget {
               ),
             ],
           ),
+          if (hasDeposit) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: primary.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'How it splits: ${booking.formattedDeposit} goes to this ID-verified worker to buy your materials (insured by FixConnect) · ${booking.formattedBalance} stays locked until you confirm the job is done.',
+                style: AppTextStyles.bodySmallRegular(
+                  color: textColor.withValues(alpha: 0.72),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -562,12 +631,15 @@ class _SummaryRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: AppTextStyles.bodyMediumRegular(
-            color: textColor.withValues(alpha: 0.65),
+        Expanded(
+          child: Text(
+            label,
+            style: AppTextStyles.bodyMediumRegular(
+              color: textColor.withValues(alpha: 0.65),
+            ),
           ),
         ),
+        const SizedBox(width: 8),
         Text(
           value,
           style: AppTextStyles.bodyMediumSemibold(
@@ -582,36 +654,55 @@ class _SummaryRow extends StatelessWidget {
 // ── Escrow Timeline ───────────────────────────────────────────────────────────
 
 class _EscrowTimeline extends StatelessWidget {
+  final BookingModel booking;
   final Color textColor, surfaceColor, primary;
 
   const _EscrowTimeline({
+    required this.booking,
     required this.textColor,
     required this.surfaceColor,
     required this.primary,
   });
 
-  static const _steps = [
-    (Icons.payment_rounded, 'You Pay', 'Funds are charged to your card'),
-    (
-      Icons.shield_rounded,
-      'Escrow Holds',
-      'Money is held securely by the platform',
-    ),
-    (Icons.construction_rounded, 'Artisan Works', 'Artisan completes the job'),
-    (
-      Icons.check_circle_rounded,
-      'You Confirm',
-      'Confirm satisfaction to release funds',
-    ),
-    (
-      Icons.account_balance_wallet_rounded,
-      'Artisan Paid',
-      'Funds are released to the artisan',
-    ),
-  ];
+  List<(IconData, String, String)> get _steps {
+    if (booking.hasMaterialDeposit) {
+      return [
+        (
+          Icons.payment_rounded,
+          '1. Pay Once Safely',
+          'Full ${booking.totalPrice} is secured by FixConnect',
+        ),
+        (
+          Icons.receipt_long_rounded,
+          '2. Materials Bought & Receipt Uploaded',
+          'Verified worker gets ${booking.formattedDeposit} right away to buy your items (100% insured) and snaps a receipt photo',
+        ),
+        (
+          Icons.check_circle_rounded,
+          '3. Workmanship Released When Done',
+          'Remaining ${booking.formattedBalance} stays locked until you inspect and confirm the finished job',
+        ),
+      ];
+    }
+    return const [
+      (Icons.payment_rounded, 'You Pay', 'Funds are charged safely once'),
+      (
+        Icons.shield_rounded,
+        'Escrow Holds',
+        '100% of your money is held securely by FixConnect',
+      ),
+      (Icons.construction_rounded, 'Artisan Works', 'Artisan completes the job'),
+      (
+        Icons.check_circle_rounded,
+        'You Confirm',
+        'Confirm satisfaction to release payment to the artisan',
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
+    final steps = _steps;
     return Container(
       padding: EdgeInsets.all(AppSpacing.custom16),
       decoration: BoxDecoration(
@@ -622,18 +713,19 @@ class _EscrowTimeline extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'How Escrow Works',
+            booking.hasMaterialDeposit
+                ? 'How Protected Materials Payment Works'
+                : 'How Safe Payment Works',
             style: AppTextStyles.bodyLargeBold(color: textColor),
           ),
           AppGaps.h16,
-          ...List.generate(_steps.length, (i) {
-            final step = _steps[i];
-            final isLast = i == _steps.length - 1;
+          ...List.generate(steps.length, (i) {
+            final step = steps[i];
+            final isLast = i == steps.length - 1;
             return IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Timeline line + dot
                   SizedBox(
                     width: 32,
                     child: Column(
@@ -658,7 +750,6 @@ class _EscrowTimeline extends StatelessWidget {
                     ),
                   ),
                   SizedBox(width: AppSpacing.custom12),
-                  // Text
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(bottom: isLast ? 0 : 16),

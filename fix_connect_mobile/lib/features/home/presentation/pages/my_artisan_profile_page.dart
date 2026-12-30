@@ -1089,6 +1089,8 @@ class _CategoriesCard extends StatelessWidget {
                       ),
                       child: Text(
                         c.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodyMediumMedium(color: primary),
                       ),
                     ),

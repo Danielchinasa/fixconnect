@@ -26,7 +26,7 @@ class PushNotificationService {
   static bool _initialized = false;
   static Map<String, dynamic>? _pendingTapData;
   static const _androidChannel = MethodChannel(
-    'com.example.fix_connect_mobile/notifications',
+    'com.fixconnect/notifications',
   );
 
   /// Initializes Firebase for the active flavor and sets up listeners.
@@ -192,7 +192,11 @@ class PushNotificationService {
 
     if (isArtisan ||
         type.startsWith('BOOKING') ||
-        type.startsWith('PAYMENT')) {
+        type.startsWith('PAYMENT') ||
+        type.startsWith('DEPOSIT') ||
+        type.startsWith('ESCROW') ||
+        type.startsWith('MATERIAL') ||
+        type.startsWith('PROTECTION')) {
       nav.pushNamedAndRemoveUntil(
         AppRoutes.home,
         (_) => false,
@@ -297,20 +301,20 @@ class PushNotificationService {
     if (AppConfig.isArtisan) {
       return FirebaseOptions(
         apiKey: apiKey,
-        appId: '1:789405951611:ios:c2e30a22c9c391e73fe4de',
+        appId: '1:789405951611:ios:9f285427acdaddfe3fe4de',
         messagingSenderId: '789405951611',
         projectId: 'fixconnect-451e5',
         storageBucket: 'fixconnect-451e5.firebasestorage.app',
-        iosBundleId: 'com.example.fixConnectMobile.artisan',
+        iosBundleId: 'com.fixconnect.artisan',
       );
     }
     return FirebaseOptions(
       apiKey: apiKey,
-      appId: '1:789405951611:ios:399e5aa22cea299f3fe4de',
+      appId: '1:789405951611:ios:a3a52b306f370fe43fe4de',
       messagingSenderId: '789405951611',
       projectId: 'fixconnect-451e5',
       storageBucket: 'fixconnect-451e5.firebasestorage.app',
-      iosBundleId: 'com.example.fixConnectMobile.customer',
+      iosBundleId: 'com.fixconnect.customer',
     );
   }
 }

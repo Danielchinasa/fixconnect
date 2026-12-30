@@ -125,12 +125,12 @@ class _ManageArtisanCategoriesSheetState
                       ),
                       elevation: 0,
                     ),
-                    child: Text(
-                      'Confirm',
-                      style: AppTextStyles.bodyMediumSemibold(
-                        color: Colors.black,
+                      child: Text(
+                        'Confirm',
+                        style: AppTextStyles.bodyMediumSemibold(
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
                   ),
                 ),
               ],
@@ -316,6 +316,8 @@ class _ManageArtisanCategoriesSheetState
                                         children: [
                                           Text(
                                             cat.name,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
                                             style:
                                                 AppTextStyles.bodyMediumSemibold(
                                                   color: textColor,
@@ -328,9 +330,9 @@ class _ManageArtisanCategoriesSheetState
                                               style:
                                                   AppTextStyles.bodySmallRegular(
                                                     color: textColor
-                                                        .withOpacity(0.5),
+                                                        .withValues(alpha: 0.55),
                                                   ),
-                                              maxLines: 1,
+                                              maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                         ],
@@ -359,7 +361,7 @@ class _ManageArtisanCategoriesSheetState
                                           ? const Icon(
                                               Icons.check,
                                               size: 14,
-                                              color: Colors.black,
+                                              color: Colors.white,
                                             )
                                           : null,
                                     ),
@@ -398,7 +400,7 @@ class _ManageArtisanCategoriesSheetState
                         _selectedId != null
                             ? 'Save Service'
                             : 'Select a Service',
-                        style: AppTextStyles.bodyLargeBold(color: Colors.black),
+                        style: AppTextStyles.bodyLargeBold(color: Colors.white),
                       ),
                     ),
                   ),

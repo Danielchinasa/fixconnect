@@ -223,9 +223,25 @@ class ArtisansRemoteDataSourceImpl implements ArtisansRemoteDataSource {
         'accountNumber': accountNumber,
       },
     );
-    final name = response.data?['accountName'] as String? ?? '';
+    final body = response.data;
+    final nested = body?['data'] is Map
+        ? Map<String, dynamic>.from(body!['data'] as Map)
+        : null;
+    final name =
+        (body?['accountName'] ??
+                body?['account_name'] ??
+                nested?['accountName'] ??
+                nested?['account_name'] ??
+                '')
+            .toString()
+            .trim();
     if (name.isEmpty) {
-      throw const ServerException(message: 'Could not resolve account name');
+      final serverMsg = (body?['message'] ?? nested?['message'])?.toString();
+      throw ServerException(
+        message: (serverMsg != null && serverMsg.isNotEmpty)
+            ? serverMsg
+            : 'Could not resolve account name. Please check the bank and account number.',
+      );
     }
     return name;
   }

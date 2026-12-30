@@ -3,6 +3,7 @@ import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/errors/error_message.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/features/bookings/data/datasources/booking_remote_datasource.dart';
@@ -41,7 +42,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
       setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          content: Text(ErrorMessage.from(e)),
           backgroundColor: AppColors.error,
         ),
       );

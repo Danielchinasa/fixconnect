@@ -228,7 +228,7 @@ class _ServicesAllPageState extends State<ServicesAllPage>
                           crossAxisCount: 2,
                           mainAxisSpacing: 14,
                           crossAxisSpacing: 14,
-                          childAspectRatio: 0.88,
+                          mainAxisExtent: 214,
                         ),
                   ),
                 ),
@@ -329,11 +329,15 @@ class _HeaderBackground extends StatelessWidget {
                         ),
                       ),
                       AppGaps.w8,
-                      Text(
-                        'All Services',
-                        style: AppTextStyles.h3Heading.copyWith(
-                          color: textColor,
-                          fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: Text(
+                          'All Services',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.h3Heading.copyWith(
+                            color: textColor,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
@@ -565,54 +569,62 @@ class _ServiceCardContent extends StatelessWidget {
         ],
       ),
       child: Padding(
-        padding: EdgeInsets.all(AppSpacing.custom16),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // Icon bubble
             Container(
-              width: 68,
-              height: 68,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
-                color: primary.withOpacity(0.10),
+                color: primary.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(AppSpacing.custom12),
               ),
               child: Center(
                 child: _CardIcon(iconSvg: cat.iconSvg, categoryName: cat.name),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             // Service name
             Text(
               cat.name,
-              style: AppTextStyles.bodyLargeBold(color: textColor),
+              style: AppTextStyles.bodyMediumBold(color: textColor).copyWith(
+                height: 1.2,
+              ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
             ),
             if (cat.description != null && cat.description!.isNotEmpty) ...[
-              AppGaps.h4,
-              Text(
-                cat.description!,
-                style: AppTextStyles.bodySmallRegular(
-                  color: textColor.withOpacity(0.55),
+              const SizedBox(height: 4),
+              Flexible(
+                child: Text(
+                  cat.description!,
+                  style: AppTextStyles.bodySmallRegular(
+                    color: textColor.withValues(alpha: 0.58),
+                  ).copyWith(height: 1.25),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
               ),
             ],
             if ((cat.artisanCount ?? 0) >= 10) ...[
-              AppGaps.h4,
+              const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.people_outline_rounded, size: 12, color: primary),
                   const SizedBox(width: 3),
-                  Text(
-                    '${cat.artisanCount} pros available',
-                    style: AppTextStyles.bodySmallMedium(color: primary),
+                  Flexible(
+                    child: Text(
+                      '${cat.artisanCount} pros available',
+                      style: AppTextStyles.bodySmallMedium(color: primary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),

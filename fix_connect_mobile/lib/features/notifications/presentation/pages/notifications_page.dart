@@ -2,6 +2,7 @@ import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/errors/error_message.dart';
 import 'package:fix_connect_mobile/core/notifications/notification_badge_controller.dart';
 import 'package:fix_connect_mobile/core/notifications/push_notification_service.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
@@ -44,7 +45,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
+        _error = ErrorMessage.from(e);
         _isLoading = false;
       });
     }

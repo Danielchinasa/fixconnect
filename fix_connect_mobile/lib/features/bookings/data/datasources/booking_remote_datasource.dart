@@ -10,6 +10,10 @@ abstract interface class BookingRemoteDataSource {
   /// Returns all booking orders assigned to the authenticated artisan.
   Future<List<BookingModel>> getArtisanBookings();
 
+  /// Fetches the latest details for a single booking (for live in-place refresh).
+  /// `GET /bookings/{id}`
+  Future<BookingModel> getBookingById({required String bookingId});
+
   /// Creates a new booking request.
   /// No price is submitted — the artisan will respond with a quote.
   Future<void> createBooking({
@@ -23,21 +27,39 @@ abstract interface class BookingRemoteDataSource {
     List<String> imagePaths = const [],
   });
 
-  /// Sends a price quote for a pending booking.
-  /// `PATCH /bookings/{id}/quote` — body: `{ "quotedAmount": <number> }`
-  Future<void> sendQuote({required String bookingId, required num amount});
+  /// Sends an itemized price quote (labor + optional materials & upfront deposit).
+  /// `PATCH /bookings/{id}/quote`
+  /// Backwards-compatible: also sends `quotedAmount` = total.
+  Future<void> sendQuote({
+    required String bookingId,
+    required num laborAmount,
+    num materialsAmount = 0,
+    bool requiresMaterialDeposit = false,
+    String? materialsDescription,
+    bool allowCustomerMaterials = true,
+  });
 
   /// Customer accepts the artisan's quote.
   /// `PATCH /bookings/{id}/accept-quote`
-  Future<void> acceptQuote({required String bookingId});
+  /// If [customerProvidesMaterials] is true, the customer buys materials
+  /// themselves and pays only workmanship into 100% escrow.
+  Future<BookingModel?> acceptQuote({
+    required String bookingId,
+    bool customerProvidesMaterials = false,
+  });
 
   /// Artisan declines an order.
   /// `PATCH /bookings/{id}/status` — body: `{ "status": "DECLINED" }`
   Future<void> declineOrder({required String bookingId});
 
-  /// Artisan starts a confirmed booking.
-  /// `PATCH /bookings/{id}/status` — body: `{ "status": "IN_PROGRESS" }`
-  Future<void> startJob({required String bookingId});
+  /// Artisan uploads photo proof of materials / receipt AFTER buying them with
+  /// the customer's materials deposit.
+  /// `POST /bookings/{id}/material-proof` (multipart/form-data)
+  Future<BookingModel?> uploadMaterialProof({
+    required String bookingId,
+    required List<String> photoPaths,
+    String? note,
+  });
 
   /// Initiates an escrow payment for a confirmed booking.
   /// `POST /payments/initiate/{bookingId}`
@@ -59,17 +81,25 @@ abstract interface class BookingRemoteDataSource {
     String? note,
   });
 
-  /// Customer confirms the job is done and releases escrow funds.
-  /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "RELEASED" }`
+  /// Customer confirms the job is done and releases remaining escrow balance.
+  /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "COMPLETED" }`
   Future<void> confirmCompletion({required String bookingId});
 
-  /// Customer cancels a booking.
+  /// Customer cancels an unpaid booking.
   /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "CANCELLED" }`
   Future<void> cancelBooking({required String bookingId, String? reason});
 
-  /// Customer raises a dispute on a completed booking.
+  /// Raises a dispute on an active/completed booking (freezes remaining escrow).
   /// `PATCH /bookings/{bookingId}/status` — body: `{ "status": "DISPUTED" }`
   Future<void> raiseDispute({required String bookingId, String? reason});
+
+  /// Customer files a FixConnect Deposit Protection Claim (freezes remaining
+  /// escrow + initiates insured refund review for released materials deposit).
+  /// `POST /bookings/{bookingId}/protection-claim`
+  Future<void> claimDepositProtection({
+    required String bookingId,
+    required String reason,
+  });
 
   /// Customer submits a star rating and optional comment for a completed booking.
   /// `POST /reviews` — body: `{ "bookingId", "rating", "comment" }`
@@ -124,6 +154,15 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   }
 
   @override
+  Future<BookingModel> getBookingById({required String bookingId}) async {
+    final response = await _api.get<dynamic>(
+      '${ApiConstants.bookings}/$bookingId',
+    );
+    final payload = _extractMap(response.data);
+    return BookingModel.fromJson(payload);
+  }
+
+  @override
   Future<void> createBooking({
     required String artisanProfileId,
     required String categoryId,
@@ -162,19 +201,43 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   @override
   Future<void> sendQuote({
     required String bookingId,
-    required num amount,
+    required num laborAmount,
+    num materialsAmount = 0,
+    bool requiresMaterialDeposit = false,
+    String? materialsDescription,
+    bool allowCustomerMaterials = true,
   }) async {
+    final total = laborAmount + materialsAmount;
     await _api.patch<dynamic>(
       '${ApiConstants.bookings}/$bookingId/quote',
-      data: {'quotedAmount': amount},
+      data: {
+        'quotedAmount': total,
+        'laborAmount': laborAmount,
+        'materialsAmount': materialsAmount,
+        'requiresMaterialDeposit': requiresMaterialDeposit && materialsAmount > 0,
+        if (materialsDescription != null &&
+            materialsDescription.trim().isNotEmpty)
+          'materialsDescription': materialsDescription.trim(),
+        'allowCustomerMaterials': allowCustomerMaterials,
+      },
     );
   }
 
   @override
-  Future<void> acceptQuote({required String bookingId}) async {
-    await _api.patch<dynamic>(
+  Future<BookingModel?> acceptQuote({
+    required String bookingId,
+    bool customerProvidesMaterials = false,
+  }) async {
+    final response = await _api.patch<dynamic>(
       '${ApiConstants.bookings}/$bookingId/accept-quote',
+      data: {
+        'customerProvidesMaterials': customerProvidesMaterials,
+      },
     );
+    final payload = _extractMapOrNull(response.data);
+    return payload != null && payload.containsKey('id')
+        ? BookingModel.fromJson(payload)
+        : null;
   }
 
   @override
@@ -186,11 +249,26 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   }
 
   @override
-  Future<void> startJob({required String bookingId}) async {
-    await _api.patch<dynamic>(
-      '${ApiConstants.bookings}/$bookingId/status',
-      data: {'status': 'IN_PROGRESS'},
+  Future<BookingModel?> uploadMaterialProof({
+    required String bookingId,
+    required List<String> photoPaths,
+    String? note,
+  }) async {
+    final files = await Future.wait(
+      photoPaths.map((p) => MultipartFile.fromFile(p)),
     );
+    final formData = FormData.fromMap({
+      if (files.isNotEmpty) 'images': files,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+    final response = await _api.post<dynamic>(
+      '${ApiConstants.bookings}/$bookingId/material-proof',
+      data: formData,
+    );
+    final payload = _extractMapOrNull(response.data);
+    return payload != null && payload.containsKey('id')
+        ? BookingModel.fromJson(payload)
+        : null;
   }
 
   @override
@@ -276,6 +354,17 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   }
 
   @override
+  Future<void> claimDepositProtection({
+    required String bookingId,
+    required String reason,
+  }) async {
+    await _api.post<dynamic>(
+      '${ApiConstants.bookings}/$bookingId/protection-claim',
+      data: {'reason': reason.trim()},
+    );
+  }
+
+  @override
   Future<void> submitReview({
     required String bookingId,
     required int rating,
@@ -290,5 +379,22 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
           'comment': comment.trim(),
       },
     );
+  }
+
+  static Map<String, dynamic> _extractMap(dynamic raw) {
+    final map = _extractMapOrNull(raw);
+    return map ?? <String, dynamic>{};
+  }
+
+  static Map<String, dynamic>? _extractMapOrNull(dynamic raw) {
+    if (raw is! Map) return null;
+    final casted = Map<String, dynamic>.from(raw);
+    if (casted['booking'] is Map) {
+      return Map<String, dynamic>.from(casted['booking'] as Map);
+    }
+    if (casted['data'] is Map) {
+      return Map<String, dynamic>.from(casted['data'] as Map);
+    }
+    return casted;
   }
 }

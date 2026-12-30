@@ -61,9 +61,11 @@ Secret keys and Firebase config files are excluded from version control:
   - `fix_connect_mobile/android/app/src/customer/google-services.json`
   - `fix_connect_mobile/android/app/src/artisan/google-services.json`
   - `fix_connect_mobile/ios/Runner/GoogleService-Info.plist`
-- Pass runtime keys with `--dart-define`:
-  - `BASE_URL` — Backend API base URL (defaults to `http://10.0.2.2:3000/api/v1` on Android and `http://localhost:3000/api/v1` on iOS)
-  - `FLW_PUBLIC_KEY` — Flutterwave public key
+- Pass runtime configuration with `--dart-define` (priority order in `lib/core/constants/api_constants.dart`):
+  1. `BASE_URL` — Explicit backend API URL override (always wins, e.g. `http://localhost:3000/api/v1` for USB Android devices)
+  2. `USE_LOCAL=true` — Uses your local backend (`http://localhost:3000/api/v1` on iOS Simulator, `http://10.0.2.2:3000/api/v1` on Android Emulator)
+  3. Default (`USE_LOCAL=false` / omitted) — Uses the live Render backend (`https://fixconnect-api.onrender.com/api/v1`, backed by Neon DB)
+  - `FLW_PUBLIC_KEY` — Flutterwave public key (required for checkout)
   - `FIREBASE_IOS_API_KEY` — Optional iOS Firebase API key override per flavor
 
 ### 2. Install Dependencies
@@ -73,30 +75,49 @@ cd fix_connect_mobile
 flutter pub get
 ```
 
-### 3. Run on Emulator / Simulator
+### 3. Run Against Local Backend / Local DB (`USE_LOCAL=true`)
+
+Ensure your local `fix_connect_backend` is running on port `3000` with `DATABASE_URL` in `.env` pointing to your local PostgreSQL database (not Neon):
 
 ```bash
-# Customer app
+# Customer app (Local DB — iOS Simulator / Android Emulator)
+flutter run --flavor customer -t lib/main_customer.dart \
+  --dart-define=USE_LOCAL=true \
+  --dart-define=FLW_PUBLIC_KEY=your_flutterwave_public_key
+
+# Artisan app (Local DB — iOS Simulator / Android Emulator)
+flutter run --flavor artisan -t lib/main_artisan.dart \
+  --dart-define=USE_LOCAL=true
+```
+
+### 4. Run Against Live Render Backend / Neon DB (Default)
+
+Omit `USE_LOCAL` (or pass `--dart-define=USE_LOCAL=false`) to connect to `https://fixconnect-api.onrender.com/api/v1`:
+
+```bash
+# Customer app (Render / Neon DB)
 flutter run --flavor customer -t lib/main_customer.dart \
   --dart-define=FLW_PUBLIC_KEY=your_flutterwave_public_key
 
-# Artisan app
+# Artisan app (Render / Neon DB)
 flutter run --flavor artisan -t lib/main_artisan.dart
 ```
 
-### 4. Run on a Physical Android Device (USB Debugging)
+*(Append `-d <DEVICE_ID>` to any command above to target a specific device from `flutter devices`.)*
+
+### 5. Run on a Physical Android Device (USB Debugging, Local DB)
 
 Forward port `3000` over USB so `localhost` on the phone reaches your local backend:
 
 ```bash
 ~/Library/Android/sdk/platform-tools/adb reverse tcp:3000 tcp:3000
 
-# Customer app
+# Customer app (Local DB over USB)
 flutter run -d <DEVICE_ID> --flavor customer -t lib/main_customer.dart \
   --dart-define=BASE_URL=http://localhost:3000/api/v1 \
   --dart-define=FLW_PUBLIC_KEY=your_flutterwave_public_key
 
-# Artisan app
+# Artisan app (Local DB over USB)
 flutter run -d <DEVICE_ID> --flavor artisan -t lib/main_artisan.dart \
   --dart-define=BASE_URL=http://localhost:3000/api/v1
 ```

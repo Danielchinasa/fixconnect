@@ -1,4 +1,4 @@
-package com.example.fix_connect_mobile
+package com.fixconnect
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,7 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     companion object {
-        private const val CHANNEL_NAME = "com.example.fix_connect_mobile/notifications"
+        private const val CHANNEL_NAME = "com.fixconnect/notifications"
         private const val NOTIFICATION_CHANNEL_ID = "fixconnect_high_importance"
         private const val NOTIFICATION_CHANNEL_NAME = "Orders & Updates"
     }

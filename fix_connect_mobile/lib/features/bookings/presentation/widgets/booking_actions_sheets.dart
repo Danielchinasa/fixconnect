@@ -2,14 +2,16 @@ import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/errors/error_message.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
+import 'package:fix_connect_mobile/core/widgets/inline_error_banner.dart';
 import 'package:fix_connect_mobile/core/widgets/sheet_handle.dart';
 import 'package:fix_connect_mobile/features/bookings/data/datasources/booking_remote_datasource.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
 import 'package:flutter/material.dart';
 
-/// Opens a simple bottom sheet to cancel a booking. Returns `true` on success.
+/// Opens a simple bottom sheet to cancel an unpaid booking. Returns `true` on success.
 Future<bool> showCancelBookingSheet(
   BuildContext context,
   BookingModel booking,
@@ -30,7 +32,7 @@ Future<bool> showCancelBookingSheet(
         'Worker took too long to reply',
         'Booked the wrong date or time',
       ],
-      confirmLabel: 'Yes, Cancel Booking',
+      confirmLabel: 'Confirm Cancellation',
       confirmColor: AppColors.error,
       onSubmit: (reason) => sl<BookingRemoteDataSource>().cancelBooking(
         bookingId: booking.id,
@@ -43,11 +45,17 @@ Future<bool> showCancelBookingSheet(
 }
 
 /// Opens a simple bottom sheet to report a worker / raise an issue.
-/// Returns `true` on success.
+/// When the booking has a released materials deposit, routes to the FixConnect
+/// Deposit Protection claim endpoint so remaining escrow is frozen and deposit
+/// protection review starts immediately.
 Future<bool> showReportArtisanSheet(
   BuildContext context,
   BookingModel booking,
 ) async {
+  final hasReleasedDeposit =
+      booking.hasMaterialDeposit &&
+      booking.depositStatus == DepositStatus.released;
+
   final result = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -56,21 +64,36 @@ Future<bool> showReportArtisanSheet(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => _BookingReasonSheet(
-      title: 'Report Worker',
-      subtitle: 'Tell us what went wrong with ${booking.artisanName}.',
-      reasons: const [
-        'Worker did not show up',
-        'Job was not done properly',
-        'Asked for extra payment outside the app',
-        'Unprofessional behaviour',
+      title: hasReleasedDeposit ? 'Report Issue & Claim Protection' : 'Report Issue',
+      subtitle: hasReleasedDeposit
+          ? 'Your ${booking.formattedBalance} escrow balance will be frozen immediately while our team reviews your ${booking.formattedDeposit} Buyer Protection claim.'
+          : 'Tell us what went wrong with ${booking.artisanName}. Your payment remains safely frozen while we review.',
+      reasons: [
+        if (hasReleasedDeposit) 'Artisan received materials advance and did not return',
+        if (hasReleasedDeposit) 'Materials were not purchased or did not match quote',
+        'Artisan did not show up',
+        'Work was not completed properly',
+        'Requested extra payment outside FixConnect',
+        'Unprofessional conduct',
       ],
-      confirmLabel: 'Submit Report',
+      confirmLabel: hasReleasedDeposit ? 'Submit Protection Claim' : 'Submit Report',
       confirmColor: AppColors.error,
-      onSubmit: (reason) => sl<BookingRemoteDataSource>().raiseDispute(
-        bookingId: booking.id,
-        reason: reason,
-      ),
-      successMessage: 'Report submitted. Our team will look into it.',
+      requireReason: hasReleasedDeposit,
+      onSubmit: (reason) {
+        if (hasReleasedDeposit) {
+          return sl<BookingRemoteDataSource>().claimDepositProtection(
+            bookingId: booking.id,
+            reason: reason ?? 'Materials deposit protection claim',
+          );
+        }
+        return sl<BookingRemoteDataSource>().raiseDispute(
+          bookingId: booking.id,
+          reason: reason,
+        );
+      },
+      successMessage: hasReleasedDeposit
+          ? 'Protection claim submitted. Remaining payment is frozen and our team is on it.'
+          : 'Report submitted. Our team will look into it.',
     ),
   );
   return result == true;
@@ -84,6 +107,7 @@ class _BookingReasonSheet extends StatefulWidget {
   final Color confirmColor;
   final Future<void> Function(String? reason) onSubmit;
   final String successMessage;
+  final bool requireReason;
 
   const _BookingReasonSheet({
     required this.title,
@@ -93,6 +117,7 @@ class _BookingReasonSheet extends StatefulWidget {
     required this.confirmColor,
     required this.onSubmit,
     required this.successMessage,
+    this.requireReason = false,
   });
 
   @override
@@ -103,6 +128,7 @@ class _BookingReasonSheetState extends State<_BookingReasonSheet> {
   final _noteCtrl = TextEditingController();
   String? _selectedReason;
   bool _submitting = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -111,12 +137,21 @@ class _BookingReasonSheetState extends State<_BookingReasonSheet> {
   }
 
   Future<void> _submit() async {
-    setState(() => _submitting = true);
     final note = _noteCtrl.text.trim();
     final combined = [
       if (_selectedReason != null) _selectedReason!,
       if (note.isNotEmpty) note,
     ].join(' — ');
+
+    if (widget.requireReason && combined.isEmpty) {
+      setState(() => _error = 'Please pick a reason or write a short note.');
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
 
     try {
       await widget.onSubmit(combined.isEmpty ? null : combined);
@@ -133,13 +168,10 @@ class _BookingReasonSheetState extends State<_BookingReasonSheet> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      setState(() {
+        _submitting = false;
+        _error = ErrorMessage.from(e);
+      });
     }
   }
 
@@ -226,6 +258,13 @@ class _BookingReasonSheetState extends State<_BookingReasonSheet> {
                 ),
               ),
             ),
+            if (_error != null) ...[
+              AppGaps.h10,
+              InlineErrorBanner(
+                message: _error!,
+                onDismiss: () => setState(() => _error = null),
+              ),
+            ],
             AppGaps.h24,
             ButtonPrimary(
               text: widget.confirmLabel,

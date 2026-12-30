@@ -5,6 +5,7 @@ import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/errors/error_message.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/core/widgets/photo_options_sheet.dart';
@@ -87,12 +88,15 @@ class _JobCompletionPageState extends State<JobCompletionPage> {
         backgroundColor: bgColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
-          'Mark Job as Complete?',
+          'Submit Completed Work?',
           style: AppTextStyles.header4Bold(color: textColor),
         ),
         content: Text(
-          'This will notify the customer that the job is done. '
-          'The escrow funds will be released after the customer confirms.',
+          booking.hasMaterialDeposit
+              ? 'This will notify the customer that the job is done. '
+                    'Your remaining ${booking.formattedBalance} balance will be released after the customer confirms.'
+              : 'This will notify the customer that the job is done. '
+                    'The escrow funds will be released after the customer confirms.',
           style: AppTextStyles.bodyMediumRegular(
             color: textColor.withValues(alpha: 0.65),
           ),
@@ -110,7 +114,7 @@ class _JobCompletionPageState extends State<JobCompletionPage> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
-              'Yes, Complete',
+              'Confirm & Submit',
               style: AppTextStyles.bodyMediumBold(color: context.primary),
             ),
           ),
@@ -133,7 +137,7 @@ class _JobCompletionPageState extends State<JobCompletionPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          content: Text(ErrorMessage.from(e)),
           backgroundColor: AppColors.error,
         ),
       );
@@ -311,7 +315,8 @@ class _JobCompletionPageState extends State<JobCompletionPage> {
 
               // ── Submit button ──────────────────────────────────────────
               ButtonPrimary(
-                text: 'Mark Job as Complete',
+                text: 'Submit Completed Work',
+                leadingIcon: Icons.check_circle_rounded,
                 bgColor: primary,
                 isLoading: _isSubmitting,
                 enabled: !_isSubmitting,
@@ -404,7 +409,9 @@ class _JobSummaryCard extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                booking.totalPrice,
+                booking.hasMaterialDeposit
+                    ? '${booking.formattedBalance} balance remaining'
+                    : booking.totalPrice,
                 style: AppTextStyles.bodySmallBold(color: textColor),
               ),
             ],

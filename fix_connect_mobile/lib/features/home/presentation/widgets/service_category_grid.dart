@@ -51,7 +51,7 @@ class ServiceCategoryGrid extends StatelessWidget {
                 crossAxisCount: 3,
                 mainAxisSpacing: AppSpacing.custom12,
                 crossAxisSpacing: AppSpacing.custom12,
-                childAspectRatio: 0.92,
+                mainAxisExtent: 124,
               ),
               itemCount: displayed.length,
               itemBuilder: (context, index) {
@@ -93,7 +93,7 @@ class _LoadingGrid extends StatelessWidget {
           crossAxisCount: 3,
           mainAxisSpacing: AppSpacing.custom12,
           crossAxisSpacing: AppSpacing.custom12,
-          childAspectRatio: 0.92,
+          mainAxisExtent: 124,
         ),
         itemCount: 6,
         itemBuilder: (_, __) => Container(
@@ -221,7 +221,7 @@ class _CategoryTile extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
         color: surfaceColor,
         borderRadius: BorderRadius.circular(18),
@@ -240,15 +240,16 @@ class _CategoryTile extends StatelessWidget {
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.max,
         children: [
           Container(
-            width: 52,
-            height: 52,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
               color: isDark
                   ? AppColors.sand.withValues(alpha: 0.12)
                   : primary.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(13),
             ),
             child: Center(
               child: _CategoryIcon(
@@ -259,12 +260,16 @@ class _CategoryTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            cat.name,
-            style: AppTextStyles.bodySmallSemibold(color: textColor),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+          Flexible(
+            child: Text(
+              cat.name,
+              style: AppTextStyles.bodySmallSemibold(color: textColor).copyWith(
+                height: 1.2,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),

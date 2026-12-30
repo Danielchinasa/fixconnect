@@ -1,36 +1,114 @@
 import 'package:fix_connect_mobile/core/constants/api_constants.dart';
+import 'package:fix_connect_mobile/features/bookings/domain/deposit_policy.dart';
 import 'package:flutter/material.dart';
 
-// 📚 CONCEPT: Enums are great for representing a fixed set of states.
-// BookingStatus tracks the lifecycle of a booking.
-// We add an extension to give each status a human-readable label and a color.
+/// Streamlined lifecycle states of a FixConnect booking with protected
+/// materials deposit & escrow.
 enum BookingStatus {
   /// Customer sent a request — awaiting artisan quote.
   pending,
 
-  /// Artisan has sent a price quote — awaiting customer acceptance.
+  /// Artisan has sent an itemized price quote — awaiting customer acceptance.
   quoteSent,
 
   /// Artisan declined the request (terminal).
   declined,
 
-  /// Customer accepted the quote — awaiting payment.
+  /// Customer accepted the quote — awaiting payment into Safe Escrow.
   confirmed,
 
-  /// Customer cancelled after accepting (terminal).
+  /// Customer cancelled before payment (terminal).
   cancelled,
 
-  /// Payment held in escrow — artisan working.
+  /// Customer paid 100% into Safe Escrow — materials deposit (if any) is
+  /// immediately released to the artisan to buy items, while workmanship
+  /// balance stays locked in escrow until job completion.
   inProgress,
 
-  /// Artisan marked job done — awaiting customer confirmation.
+  /// Artisan marked job done with proof photos — awaiting customer confirmation.
   pendingConfirmation,
 
-  /// Customer confirmed — job complete, escrow released.
+  /// Customer confirmed — job complete, remaining escrow balance released.
   completed,
 
-  /// Booking was reported and is under admin review (payment frozen).
+  /// Booking was reported and is under admin / Deposit Protection review.
   disputed,
+}
+
+/// Lifecycle of the upfront materials deposit portion of a booking.
+enum DepositStatus {
+  /// Standard 100% escrow job (no upfront materials deposit).
+  none,
+
+  /// Quote accepted; deposit will release automatically when customer pays.
+  pending,
+
+  /// Deposit immediately sent to the artisan's balance upon customer payment.
+  released,
+
+  /// Booking cancelled/refunded.
+  refunded,
+
+  /// Customer filed a FixConnect Deposit Protection claim on this deposit.
+  protectionClaimed,
+}
+
+extension DepositStatusExtension on DepositStatus {
+  String get label {
+    switch (this) {
+      case DepositStatus.none:
+        return 'No Upfront Deposit';
+      case DepositStatus.pending:
+        return 'Releases When You Pay';
+      case DepositStatus.released:
+        return 'Sent to Worker for Materials';
+      case DepositStatus.refunded:
+        return 'Refunded to Customer';
+      case DepositStatus.protectionClaimed:
+        return 'Protection Claim Active';
+    }
+  }
+
+  Color get color {
+    switch (this) {
+      case DepositStatus.none:
+        return const Color(0xFF64748B);
+      case DepositStatus.pending:
+        return const Color(0xFF0EA5E9);
+      case DepositStatus.released:
+        return const Color(0xFF22C55E);
+      case DepositStatus.refunded:
+        return const Color(0xFF6366F1);
+      case DepositStatus.protectionClaimed:
+        return const Color(0xFFDC2626);
+    }
+  }
+}
+
+/// Status of a FixConnect Deposit Protection insurance claim.
+enum ProtectionClaimStatus {
+  none,
+  underReview,
+  approved,
+  refunded,
+  rejected,
+}
+
+extension ProtectionClaimStatusExtension on ProtectionClaimStatus {
+  String get label {
+    switch (this) {
+      case ProtectionClaimStatus.none:
+        return 'Active Protection';
+      case ProtectionClaimStatus.underReview:
+        return 'Claim Under Review';
+      case ProtectionClaimStatus.approved:
+        return 'Claim Approved';
+      case ProtectionClaimStatus.refunded:
+        return 'Deposit Refunded';
+      case ProtectionClaimStatus.rejected:
+        return 'Claim Closed';
+    }
+  }
 }
 
 extension BookingStatusExtension on BookingStatus {
@@ -114,26 +192,18 @@ extension BookingStatusExtension on BookingStatus {
       this == BookingStatus.pendingConfirmation;
 }
 
-// 📚 CONCEPT: Data models (also called Entities) represent the shape of your data.
-// They are plain Dart classes — no UI logic, just data and behavior.
-// The 'const' constructor is a Flutter performance best practice: const objects
-// are compiled at build time and reused, saving memory.
 class BookingModel {
   final String id;
   final String artisanId;
   final String artisanName;
 
   /// The artisan's profile specialty title (e.g. "Master Plumber").
-  /// Comes from `artisanProfile.specialty` on the API response.
   final String artisanSpecialty;
 
   /// The service category name the booking was made under (e.g. "Plumbing").
-  /// Resolved from: booking.category.name → artisanProfile.categories[0].category.name
-  /// → artisanProfile.specialty → fallback "Service".
   final String service;
 
   /// The customer's free-text description of the job they need done.
-  /// Maps to `serviceDescription` on the API request/response.
   final String? serviceDescription;
 
   final String artisanInitials;
@@ -152,10 +222,62 @@ class BookingModel {
   final String timeSlot;
   final String address;
   final String totalPrice;
+
+  /// Numeric total amount (labor + materials, or labor only if customer buys materials).
+  final double? totalAmount;
+
+  /// Workmanship / labor fee — ALWAYS locked in escrow until job completion.
+  final double laborAmount;
+
+  /// Itemized materials cost quoted by the artisan (0 if none).
+  final double materialsAmount;
+
+  /// Upfront materials deposit automatically released upon customer payment.
+  final double depositAmount;
+
+  /// Remaining escrow balance released only after customer confirms job done.
+  final double balanceAmount;
+
+  /// Percentage of total amount released as upfront materials deposit (0–50).
+  final int depositPercent;
+
+  /// Plain-language list of materials the artisan needs to buy.
+  final String? materialsDescription;
+
+  /// Whether the customer is allowed to opt to buy the materials themselves.
+  final bool allowCustomerMaterials;
+
+  /// Whether the customer opted to buy the materials themselves.
+  final bool customerProvidesMaterials;
+
+  /// Current status of the materials deposit milestone.
+  final DepositStatus depositStatus;
+
+  /// Timestamp when the materials deposit was credited to the artisan.
+  final DateTime? depositReleasedAt;
+
+  /// Optional deadline by which the artisan should upload a receipt photo.
+  final DateTime? materialProofDeadline;
+
+  /// Photos of purchased materials / receipts uploaded by the artisan after buying.
+  final List<String> materialProofUrls;
+
+  /// Optional note describing purchased materials / receipt details.
+  final String? materialProofNote;
+
+  /// Whether this booking is covered by FixConnect Safe-Pay & Deposit Protection.
+  final bool escrowProtected;
+
+  /// Status of any FixConnect Deposit Protection claim on this booking.
+  final ProtectionClaimStatus protectionClaimStatus;
+
+  /// Reason submitted with a Deposit Protection claim (if any).
+  final String? protectionClaimReason;
+
   final BookingStatus status;
-  final String? notes; // nullable — notes are optional
+  final String? notes;
   final DateTime? createdAt;
-  final DateTime? updatedAt; // used for 24h auto-release & quote countdown
+  final DateTime? updatedAt;
   final List<String> imageUrls;
   final List<String> proofImageUrls;
   final String? completionNote;
@@ -177,6 +299,23 @@ class BookingModel {
     required this.timeSlot,
     required this.address,
     required this.totalPrice,
+    this.totalAmount,
+    this.laborAmount = 0,
+    this.materialsAmount = 0,
+    this.depositAmount = 0,
+    this.balanceAmount = 0,
+    this.depositPercent = 0,
+    this.materialsDescription,
+    this.allowCustomerMaterials = true,
+    this.customerProvidesMaterials = false,
+    this.depositStatus = DepositStatus.none,
+    this.depositReleasedAt,
+    this.materialProofDeadline,
+    this.materialProofUrls = const [],
+    this.materialProofNote,
+    this.escrowProtected = true,
+    this.protectionClaimStatus = ProtectionClaimStatus.none,
+    this.protectionClaimReason,
     required this.status,
     this.notes,
     this.createdAt,
@@ -187,8 +326,135 @@ class BookingModel {
     this.statusReason,
   });
 
+  // ── Computed helpers ────────────────────────────────────────────────────────
+
+  /// True when this booking includes a protected upfront materials deposit.
+  bool get hasMaterialDeposit =>
+      depositAmount > 0 && !customerProvidesMaterials;
+
+  /// True when the quote has an itemized materials section.
+  bool get hasMaterialsBreakdown => materialsAmount > 0;
+
+  /// Formatted workmanship fee.
+  String get formattedLabor => DepositPolicy.formatNaira(laborAmount);
+
+  /// Formatted itemized materials cost.
+  String get formattedMaterials => DepositPolicy.formatNaira(materialsAmount);
+
+  /// Formatted upfront materials deposit.
+  String get formattedDeposit => DepositPolicy.formatNaira(depositAmount);
+
+  /// Formatted locked balance released upon job completion.
+  String get formattedBalance => DepositPolicy.formatNaira(
+    balanceAmount > 0 ? balanceAmount : (totalAmount ?? 0),
+  );
+
+  /// Amount remaining to be released on completion (equals total when no deposit).
+  double get remainingEscrowAmount =>
+      hasMaterialDeposit ? balanceAmount : (totalAmount ?? 0);
+
+  /// True when the artisan received customer's materials money and still needs
+  /// to upload a photo of the bought items / receipt afterwards.
+  bool get needsMaterialProof =>
+      hasMaterialDeposit &&
+      depositStatus == DepositStatus.released &&
+      materialProofUrls.isEmpty &&
+      (status == BookingStatus.inProgress ||
+          status == BookingStatus.pendingConfirmation);
+
+  /// True when the customer can cancel directly (before payment/deposit release).
+  bool get canCustomerCancelFree =>
+      status == BookingStatus.pending ||
+      status == BookingStatus.quoteSent ||
+      status == BookingStatus.confirmed;
+
+  /// True when the customer can file a report or FixConnect Deposit Protection claim.
+  bool get canCustomerReport =>
+      status == BookingStatus.inProgress ||
+      status == BookingStatus.pendingConfirmation;
+
+  /// Deadline for the current pending action (24h to quote, 24h to accept).
+  DateTime? get responseDeadline {
+    if (status == BookingStatus.pending) {
+      return (createdAt ?? updatedAt)?.add(const Duration(hours: 24));
+    }
+    if (status == BookingStatus.quoteSent) {
+      return (updatedAt ?? createdAt)?.add(const Duration(hours: 24));
+    }
+    return null;
+  }
+
+  BookingModel copyWith({
+    String? totalPrice,
+    double? totalAmount,
+    double? laborAmount,
+    double? materialsAmount,
+    double? depositAmount,
+    double? balanceAmount,
+    int? depositPercent,
+    String? materialsDescription,
+    bool? allowCustomerMaterials,
+    bool? customerProvidesMaterials,
+    DepositStatus? depositStatus,
+    DateTime? depositReleasedAt,
+    DateTime? materialProofDeadline,
+    List<String>? materialProofUrls,
+    String? materialProofNote,
+    bool? escrowProtected,
+    ProtectionClaimStatus? protectionClaimStatus,
+    String? protectionClaimReason,
+    BookingStatus? status,
+  }) {
+    return BookingModel(
+      id: id,
+      artisanId: artisanId,
+      artisanName: artisanName,
+      artisanSpecialty: artisanSpecialty,
+      service: service,
+      serviceDescription: serviceDescription,
+      artisanInitials: artisanInitials,
+      artisanBadgeColor: artisanBadgeColor,
+      customerName: customerName,
+      customerInitials: customerInitials,
+      customerPhone: customerPhone,
+      scheduledDate: scheduledDate,
+      timeSlot: timeSlot,
+      address: address,
+      totalPrice: totalPrice ?? this.totalPrice,
+      totalAmount: totalAmount ?? this.totalAmount,
+      laborAmount: laborAmount ?? this.laborAmount,
+      materialsAmount: materialsAmount ?? this.materialsAmount,
+      depositAmount: depositAmount ?? this.depositAmount,
+      balanceAmount: balanceAmount ?? this.balanceAmount,
+      depositPercent: depositPercent ?? this.depositPercent,
+      materialsDescription: materialsDescription ?? this.materialsDescription,
+      allowCustomerMaterials:
+          allowCustomerMaterials ?? this.allowCustomerMaterials,
+      customerProvidesMaterials:
+          customerProvidesMaterials ?? this.customerProvidesMaterials,
+      depositStatus: depositStatus ?? this.depositStatus,
+      depositReleasedAt: depositReleasedAt ?? this.depositReleasedAt,
+      materialProofDeadline:
+          materialProofDeadline ?? this.materialProofDeadline,
+      materialProofUrls: materialProofUrls ?? this.materialProofUrls,
+      materialProofNote: materialProofNote ?? this.materialProofNote,
+      escrowProtected: escrowProtected ?? this.escrowProtected,
+      protectionClaimStatus:
+          protectionClaimStatus ?? this.protectionClaimStatus,
+      protectionClaimReason:
+          protectionClaimReason ?? this.protectionClaimReason,
+      status: status ?? this.status,
+      notes: notes,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      imageUrls: imageUrls,
+      proofImageUrls: proofImageUrls,
+      completionNote: completionNote,
+      statusReason: statusReason,
+    );
+  }
+
   factory BookingModel.fromJson(Map<String, dynamic> json) {
-    // Artisan info may be nested under artisanProfile → user
     final artisanProfile =
         json['artisanProfile'] as Map<String, dynamic>? ?? {};
     final artisanUser = artisanProfile['user'] as Map<String, dynamic>? ?? {};
@@ -201,7 +467,6 @@ class BookingModel {
         '${firstName.isNotEmpty ? firstName[0] : ''}${lastName.isNotEmpty ? lastName[0] : ''}'
             .toUpperCase();
 
-    // Customer info — present on artisan-side responses (GET /bookings/artisan).
     final customerRaw = json['customer'] as Map<String, dynamic>?;
     final cFirst = (customerRaw?['firstName'] as String? ?? '').trim();
     final cLast = (customerRaw?['lastName'] as String? ?? '').trim();
@@ -211,8 +476,6 @@ class BookingModel {
             .toUpperCase();
     final customerPhone = customerRaw?['phone'] as String?;
 
-    // Service name: try booking's own category first (most specific),
-    // then artisan's first category, then artisan's specialty text, then fallback.
     final bookingCategory = json['category'] as Map<String, dynamic>?;
     final artisanSpecialty = artisanProfile['specialty'] as String? ?? '';
     final categoryName =
@@ -223,16 +486,13 @@ class BookingModel {
         (artisanSpecialty.isNotEmpty ? artisanSpecialty : null) ??
         'Service';
 
-    // Status mapping from API snake_case strings
     final statusStr = (json['status'] as String? ?? 'pending').toLowerCase();
     final status = _parseStatus(statusStr);
 
-    // Scheduled date
     final scheduledDate =
         DateTime.tryParse(json['scheduledDate'] as String? ?? '') ??
         DateTime.now();
 
-    // Badge colour — cycle by artisan id hash
     final badgeColors = [
       const Color(0xFF6366F1),
       const Color(0xFF22C55E),
@@ -243,6 +503,43 @@ class BookingModel {
     final colorIdx =
         (artisanProfile['id'] as String? ?? '').hashCode.abs() %
         badgeColors.length;
+
+    // ── Financial breakdown (fully backwards-compatible) ──────────────────
+    final rawTotal = _parseNum(json['totalAmount'] ?? json['quotedPrice']);
+    final customerProvidesMaterials =
+        json['customerProvidesMaterials'] as bool? ?? false;
+    final parsedMaterials = _parseNum(json['materialsAmount']) ?? 0.0;
+    final parsedLabor = _parseNum(json['laborAmount']) ??
+        (rawTotal != null
+            ? (rawTotal - (customerProvidesMaterials ? 0.0 : parsedMaterials))
+                .clamp(0.0, rawTotal)
+            : 0.0);
+    final effectiveTotal = rawTotal ??
+        ((parsedLabor + (customerProvidesMaterials ? 0.0 : parsedMaterials)) > 0
+            ? parsedLabor + (customerProvidesMaterials ? 0.0 : parsedMaterials)
+            : null);
+
+    final parsedDeposit = customerProvidesMaterials
+        ? 0.0
+        : (_parseNum(json['depositAmount']) ?? 0.0);
+    final parsedBalance = _parseNum(json['balanceAmount']) ??
+        (effectiveTotal != null
+            ? (effectiveTotal - parsedDeposit).clamp(0.0, effectiveTotal)
+            : 0.0);
+    final parsedDepositPercent = (json['depositPercent'] as num?)?.round() ??
+        (effectiveTotal != null && effectiveTotal > 0 && parsedDeposit > 0
+            ? ((parsedDeposit / effectiveTotal) * 100).round()
+            : 0);
+
+    final depositStatus = _parseDepositStatus(
+      json['depositStatus'] as String?,
+      hasDeposit: parsedDeposit > 0,
+      bookingStatus: status,
+    );
+
+    final protectionClaimStatus = _parseProtectionClaimStatus(
+      json['protectionClaimStatus'] as String?,
+    );
 
     return BookingModel(
       id: json['id'] as String? ?? '',
@@ -259,7 +556,28 @@ class BookingModel {
       scheduledDate: scheduledDate,
       timeSlot: json['timeSlot'] as String? ?? '',
       address: json['address'] as String? ?? '',
-      totalPrice: _formatPrice(json['totalAmount'] ?? json['quotedPrice']),
+      totalPrice: _formatPrice(effectiveTotal),
+      totalAmount: effectiveTotal,
+      laborAmount: parsedLabor,
+      materialsAmount: parsedMaterials,
+      depositAmount: parsedDeposit,
+      balanceAmount: parsedBalance,
+      depositPercent: parsedDepositPercent,
+      materialsDescription: json['materialsDescription'] as String?,
+      allowCustomerMaterials: json['allowCustomerMaterials'] as bool? ?? true,
+      customerProvidesMaterials: customerProvidesMaterials,
+      depositStatus: depositStatus,
+      depositReleasedAt: DateTime.tryParse(
+        json['depositReleasedAt'] as String? ?? '',
+      ),
+      materialProofDeadline: DateTime.tryParse(
+        json['materialProofDeadline'] as String? ?? '',
+      ),
+      materialProofUrls: _parseUrls(json['materialProofUrls']),
+      materialProofNote: json['materialProofNote'] as String?,
+      escrowProtected: json['escrowProtected'] as bool? ?? true,
+      protectionClaimStatus: protectionClaimStatus,
+      protectionClaimReason: json['protectionClaimReason'] as String?,
       status: status,
       notes: json['notes'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
@@ -271,15 +589,10 @@ class BookingModel {
     );
   }
 
-  /// Deadline for the current pending action (24h to quote, 24h to accept).
-  DateTime? get responseDeadline {
-    if (status == BookingStatus.pending) {
-      return (createdAt ?? updatedAt)?.add(const Duration(hours: 24));
-    }
-    if (status == BookingStatus.quoteSent) {
-      return (updatedAt ?? createdAt)?.add(const Duration(hours: 24));
-    }
-    return null;
+  static double? _parseNum(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is num) return raw.toDouble();
+    return double.tryParse(raw.toString());
   }
 
   static List<String> _parseUrls(dynamic raw) {
@@ -294,14 +607,7 @@ class BookingModel {
   static String _formatPrice(dynamic raw) {
     if (raw == null) return 'Awaiting quote';
     final num value = raw is num ? raw : num.tryParse(raw.toString()) ?? 0;
-    // Format with thousands separators: 7500 → ₦7,500
-    final parts = value.toStringAsFixed(0).split('');
-    final buf = StringBuffer();
-    for (var i = 0; i < parts.length; i++) {
-      if (i > 0 && (parts.length - i) % 3 == 0) buf.write(',');
-      buf.write(parts[i]);
-    }
-    return '₦$buf';
+    return DepositPolicy.formatNaira(value);
   }
 
   static BookingStatus _parseStatus(String raw) {
@@ -318,6 +624,9 @@ class BookingModel {
       case 'in_progress':
       case 'inprogress':
       case 'held':
+      case 'escrow_funded':
+      case 'escrowfunded':
+      case 'deposit_released':
         return BookingStatus.inProgress;
       case 'pending_confirmation':
       case 'pendingconfirmation':
@@ -329,6 +638,57 @@ class BookingModel {
         return BookingStatus.disputed;
       default:
         return BookingStatus.pending;
+    }
+  }
+
+  static DepositStatus _parseDepositStatus(
+    String? raw, {
+    required bool hasDeposit,
+    required BookingStatus bookingStatus,
+  }) {
+    final normalized = (raw ?? '').toLowerCase();
+    switch (normalized) {
+      case 'pending':
+      case 'locked':
+      case 'pending_release':
+        return DepositStatus.pending;
+      case 'released':
+      case 'paid':
+        return DepositStatus.released;
+      case 'refunded':
+        return DepositStatus.refunded;
+      case 'protection_claimed':
+      case 'claimed':
+      case 'disputed':
+        return DepositStatus.protectionClaimed;
+      case 'none':
+        return DepositStatus.none;
+    }
+
+    if (!hasDeposit) return DepositStatus.none;
+    if (bookingStatus == BookingStatus.cancelled) return DepositStatus.refunded;
+    if (bookingStatus == BookingStatus.inProgress ||
+        bookingStatus == BookingStatus.pendingConfirmation ||
+        bookingStatus == BookingStatus.completed) {
+      return DepositStatus.released;
+    }
+    return DepositStatus.pending;
+  }
+
+  static ProtectionClaimStatus _parseProtectionClaimStatus(String? raw) {
+    switch ((raw ?? '').toLowerCase()) {
+      case 'under_review':
+      case 'pending':
+        return ProtectionClaimStatus.underReview;
+      case 'approved':
+        return ProtectionClaimStatus.approved;
+      case 'refunded':
+        return ProtectionClaimStatus.refunded;
+      case 'rejected':
+      case 'closed':
+        return ProtectionClaimStatus.rejected;
+      default:
+        return ProtectionClaimStatus.none;
     }
   }
 }
