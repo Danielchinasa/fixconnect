@@ -81,18 +81,20 @@ class ServiceHeroHeader extends StatelessWidget {
                     ),
                   ),
                   AppGaps.h10,
-                  Text(
-                    service.name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      height: 1.1,
-                      letterSpacing: -0.5,
-                      fontFamily: 'Inter',
+                  Flexible(
+                    child: Text(
+                      service.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        height: 1.12,
+                        letterSpacing: -0.5,
+                        fontFamily: 'Inter',
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                   AppGaps.h8,
                   const Wrap(
@@ -165,20 +167,22 @@ class _ServiceIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (iconSvg != null && iconSvg!.isNotEmpty) {
-      return SizedBox(
-        width: 72,
-        height: 72,
-        child: SvgPicture.string(
-          iconSvg!,
-          fit: BoxFit.contain,
-          colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+      return Center(
+        child: SizedBox(
+          width: 36,
+          height: 36,
+          child: SvgPicture.string(
+            iconSvg!,
+            fit: BoxFit.contain,
+            colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+          ),
         ),
       );
     }
     return Icon(
       NetworkSvgIcon.iconForCategory(serviceName),
       color: Colors.white,
-      size: 38,
+      size: 36,
     );
   }
 }

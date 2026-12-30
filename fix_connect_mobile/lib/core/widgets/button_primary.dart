@@ -8,6 +8,7 @@ class ButtonPrimary extends StatelessWidget {
     super.key,
     required this.text,
     this.onTap,
+    this.leadingIcon,
     this.trailing,
     required this.bgColor,
     this.textColor,
@@ -17,6 +18,7 @@ class ButtonPrimary extends StatelessWidget {
 
   final String text;
   final VoidCallback? onTap;
+  final IconData? leadingIcon;
   final Widget? trailing;
   final bool enabled;
   final Color bgColor;
@@ -27,82 +29,68 @@ class ButtonPrimary extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final primary = colorScheme.primary;
-    final isInverse = bgColor != primary;
+    final isInverse = bgColor != primary && bgColor != AppColors.success && bgColor != AppColors.error;
     final resolvedTextColor =
-        textColor ?? (isInverse ? colorScheme.onSurface : colorScheme.onPrimary);
+        textColor ?? (isInverse ? colorScheme.onSurface : Colors.white);
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSpacing.custom24),
-        boxShadow: isInverse || !enabled
-            ? null
-            : <BoxShadow>[
-                BoxShadow(
-                  color: primary,
-                  offset: Offset(AppSpacing.custom4, AppSpacing.custom8),
-                  blurRadius: AppSpacing.custom24,
-                  spreadRadius: -10,
-                ),
-              ],
-      ),
-      child: MaterialButton(
-        height: AppSpacing.custom48,
-        onPressed: enabled
-            ? () {
-                if (onTap != null) {
-                  onTap!.call();
-                }
-              }
-            : null,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.custom24),
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: (enabled && !isLoading) ? onTap : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: bgColor,
+          foregroundColor: resolvedTextColor,
+          disabledBackgroundColor: AppColors.grey400,
+          disabledForegroundColor: Colors.white.withValues(alpha: 0.85),
+          minimumSize: const Size(double.infinity, 52),
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.custom16,
+            vertical: 12,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          elevation: 0,
         ),
-        minWidth: MediaQuery.of(context).size.width,
-        color: bgColor,
-        disabledElevation: 0.02,
-        disabledColor: AppColors.grey400,
-        elevation: AppSpacing.custom0,
         child: isLoading
             ? SizedBox(
-                width: AppSpacing.custom24,
-                height: AppSpacing.custom24,
+                width: 22,
+                height: 22,
                 child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    resolvedTextColor,
-                  ),
+                  strokeWidth: 2.4,
+                  valueColor: AlwaysStoppedAnimation<Color>(resolvedTextColor),
                 ),
               )
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  _buildTextWidget(resolvedTextColor),
-                  if (trailing != null) _buildTrailingWidget(),
+                  if (leadingIcon != null) ...[
+                    Icon(leadingIcon, size: 19, color: resolvedTextColor),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      text,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodyLargeBold(
+                        color: resolvedTextColor,
+                      ),
+                    ),
+                  ),
+                  if (trailing != null)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        right: AppSpacing.custom4,
+                        left: AppSpacing.custom10,
+                      ),
+                      child: trailing,
+                    ),
                 ],
               ),
       ),
-    );
-  }
-
-  Widget _buildTextWidget(Color resolvedTextColor) {
-    return Flexible(
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        overflow: TextOverflow.ellipsis,
-        style: AppTextStyles.header4Bold(color: resolvedTextColor),
-      ),
-    );
-  }
-
-  Widget _buildTrailingWidget() {
-    return Padding(
-      padding: EdgeInsets.only(
-        right: AppSpacing.custom8,
-        left: AppSpacing.custom16,
-      ),
-      child: trailing,
     );
   }
 }

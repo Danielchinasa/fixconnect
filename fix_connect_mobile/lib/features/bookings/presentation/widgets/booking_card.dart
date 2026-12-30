@@ -26,14 +26,9 @@ class BookingCard extends StatelessWidget {
     this.onReport,
   });
 
-  bool get _canCancel =>
-      booking.status == BookingStatus.pending ||
-      booking.status == BookingStatus.quoteSent ||
-      booking.status == BookingStatus.confirmed;
+  bool get _canCancel => booking.canCustomerCancelFree;
 
-  bool get _canReport =>
-      booking.status == BookingStatus.inProgress ||
-      booking.status == BookingStatus.pendingConfirmation;
+  bool get _canReport => booking.canCustomerReport;
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +158,48 @@ class BookingCard extends StatelessWidget {
                 ],
               ),
 
+              if (booking.hasMaterialDeposit &&
+                  status != BookingStatus.pending &&
+                  status != BookingStatus.cancelled &&
+                  status != BookingStatus.declined) ...[
+                SizedBox(height: AppSpacing.custom10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.cyprus.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        booking.materialProofUrls.isNotEmpty
+                            ? Icons.receipt_long_rounded
+                            : Icons.verified_user_rounded,
+                        size: 13,
+                        color: accent,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          booking.materialProofUrls.isNotEmpty
+                              ? 'Receipt Uploaded · ${booking.formattedDeposit} advance insured'
+                              : 'Materials Advance: ${booking.formattedDeposit} · Insured',
+                          style: AppTextStyles.bodySmallSemibold(
+                            color: accent,
+                          ).copyWith(fontSize: 11),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
               if (booking.responseDeadline != null) ...[
                 SizedBox(height: AppSpacing.custom10),
                 BookingCountdownBadge(
@@ -190,7 +227,7 @@ class BookingCard extends StatelessWidget {
                       ),
                     if (_canReport && onReport != null)
                       _ActionPill(
-                        label: 'Report Worker',
+                        label: 'Report Issue',
                         icon: Icons.flag_outlined,
                         color: AppColors.error,
                         onTap: onReport!,
@@ -200,11 +237,12 @@ class BookingCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          status == BookingStatus.quoteSent ||
-                                  status == BookingStatus.confirmed
-                              ? 'Pay Safely'
+                          status == BookingStatus.quoteSent
+                              ? 'Review & Pay'
+                              : status == BookingStatus.confirmed
+                              ? 'Proceed to Pay'
                               : status == BookingStatus.pendingConfirmation
-                              ? 'Confirm Done'
+                              ? 'Approve Work'
                               : 'View Details',
                           style: AppTextStyles.bodySmallBold(color: accent),
                         ),

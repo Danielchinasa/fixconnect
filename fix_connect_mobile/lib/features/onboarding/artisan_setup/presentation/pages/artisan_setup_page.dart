@@ -756,10 +756,14 @@ class _CategoryChip extends StatelessWidget {
                     ),
             ),
             const SizedBox(width: 8),
-            Text(
-              category.name,
-              style: AppTextStyles.bodySmallMedium(
-                color: selected ? primary : textColor,
+            Flexible(
+              child: Text(
+                category.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.bodySmallMedium(
+                  color: selected ? primary : textColor,
+                ),
               ),
             ),
           ],

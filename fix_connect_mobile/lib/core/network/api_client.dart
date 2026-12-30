@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:fix_connect_mobile/core/constants/api_constants.dart';
+import 'package:fix_connect_mobile/core/errors/error_message.dart';
 import 'package:fix_connect_mobile/core/errors/exceptions.dart';
 import 'package:fix_connect_mobile/core/network/token_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -86,31 +87,26 @@ class ApiClient {
         return NetworkException(e.message ?? 'Connection failed');
       case DioExceptionType.badResponse:
         final code = e.response?.statusCode;
-        final body = _asJsonMap(e.response?.data);
-        final raw = body?['message'];
-        final message = switch (raw) {
-          final List list => list.join(', '),
-          final String s => s,
-          _ => body?['error'] as String? ?? 'Server error',
-        };
+        final extracted = ErrorMessage.extractFromResponseData(
+          e.response?.data,
+        );
+        final message = (extracted != null && extracted.isNotEmpty)
+            ? extracted
+            : (e.response?.statusMessage?.isNotEmpty == true
+                  ? 'Request failed (${code ?? ''}): ${e.response!.statusMessage}'
+                  : 'Server error (${code ?? 'unknown'})');
         final path = e.requestOptions.path;
         if (code == 401) {
           // For login errors, preserve backend message (e.g. invalid credentials).
-          if (path == ApiConstants.login && message != 'Server error') {
+          if (path == ApiConstants.login && extracted != null) {
             return ServerException(message: message, statusCode: code);
           }
-          return const UnauthorizedException();
+          return UnauthorizedException(extracted ?? 'Unauthorized');
         }
         return ServerException(message: message, statusCode: code);
       default:
         return ServerException(message: e.message ?? 'Unknown error');
     }
-  }
-
-  Map<String, dynamic>? _asJsonMap(dynamic data) {
-    if (data is Map<String, dynamic>) return data;
-    if (data is Map) return Map<String, dynamic>.from(data);
-    return null;
   }
 }
 

@@ -133,6 +133,60 @@ class ArtisanOrderCard extends StatelessWidget {
               ),
             ),
 
+            if (booking.hasMaterialDeposit &&
+                status != BookingStatus.pending &&
+                status != BookingStatus.declined &&
+                status != BookingStatus.cancelled)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.custom16,
+                  0,
+                  AppSpacing.custom16,
+                  10,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: booking.needsMaterialProof
+                        ? const Color(0xFFF59E0B).withValues(alpha: 0.12)
+                        : primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        booking.needsMaterialProof
+                            ? Icons.add_a_photo_rounded
+                            : Icons.shopping_bag_outlined,
+                        size: 13,
+                        color: booking.needsMaterialProof
+                            ? const Color(0xFFD97706)
+                            : primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          booking.needsMaterialProof
+                              ? '${booking.formattedDeposit} credited · Upload receipt'
+                              : 'Materials Advance: ${booking.formattedDeposit}',
+                          style: AppTextStyles.bodySmallSemibold(
+                            color: booking.needsMaterialProof
+                                ? const Color(0xFFD97706)
+                                : primary,
+                          ).copyWith(fontSize: 11),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
             if (booking.responseDeadline != null)
               Padding(
                 padding: EdgeInsets.fromLTRB(

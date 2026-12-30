@@ -3,11 +3,13 @@ class ArtisanEarnings {
   final double availableBalance;
   final double totalEarned;
   final double pendingEscrow;
+  final double releasedDeposits;
 
   const ArtisanEarnings({
     required this.availableBalance,
     required this.totalEarned,
     required this.pendingEscrow,
+    this.releasedDeposits = 0,
   });
 
   factory ArtisanEarnings.fromJson(Map<String, dynamic> json) =>
@@ -15,6 +17,7 @@ class ArtisanEarnings {
         availableBalance: (json['availableBalance'] as num?)?.toDouble() ?? 0,
         totalEarned: (json['totalEarned'] as num?)?.toDouble() ?? 0,
         pendingEscrow: (json['pendingEscrow'] as num?)?.toDouble() ?? 0,
+        releasedDeposits: (json['releasedDeposits'] as num?)?.toDouble() ?? 0,
       );
 }
 
