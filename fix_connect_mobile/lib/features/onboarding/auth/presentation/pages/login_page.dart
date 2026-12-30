@@ -1,16 +1,18 @@
 import 'package:fix_connect_mobile/app/app_config.dart';
 import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
+import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/network/token_storage.dart';
+import 'package:fix_connect_mobile/core/widgets/google_sign_in_button.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/models/otp_args.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/data/services/google_auth_service.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/login_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
-import 'package:fix_connect_mobile/core/utils/assets_helper.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
 import 'package:fix_connect_mobile/core/widgets/input_primary.dart';
-import 'package:fix_connect_mobile/core/widgets/social_icon_button.dart';
 import 'package:flutter/material.dart';
 
 class LoginPage extends StatefulWidget {
@@ -64,6 +66,15 @@ class _LoginPageState extends State<LoginPage> {
     Navigator.of(context).pushNamed(AppRoutes.forgotPassword);
   }
 
+  void _clearWrongRoleSession() {
+    if (sl.isRegistered<TokenStorage>()) {
+      sl<TokenStorage>().clear();
+    }
+    if (sl.isRegistered<GoogleAuthService>()) {
+      sl<GoogleAuthService>().signOut();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocListener<LoginBloc, LoginState>(
@@ -71,6 +82,7 @@ class _LoginPageState extends State<LoginPage> {
         if (state is LoginSuccess) {
           final role = state.user.role;
           if (AppConfig.isArtisan && role != UserRole.artisan) {
+            _clearWrongRoleSession();
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(
@@ -85,6 +97,7 @@ class _LoginPageState extends State<LoginPage> {
             return;
           }
           if (AppConfig.isCustomer && role == UserRole.artisan) {
+            _clearWrongRoleSession();
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(
@@ -96,6 +109,14 @@ class _LoginPageState extends State<LoginPage> {
                   backgroundColor: Theme.of(context).colorScheme.error,
                 ),
               );
+            return;
+          }
+          if (AppConfig.isArtisan && state.isNewUser) {
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              AppRoutes.artisanSetup,
+              (_) => false,
+              arguments: state.user,
+            );
             return;
           }
           context.read<AuthCubit>().logIn(state.user);
@@ -149,7 +170,7 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         AppGaps.h4,
                         Text(
-                          'Hi! Welcome back, you\'ve been missed',
+                          'Hi! Welcome back, we\'ve missed you.',
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         AppGaps.h32,
@@ -209,62 +230,44 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         AppGaps.h24,
 
-                        /// Sign in button
+                        /// Sign in & Google buttons
                         BlocBuilder<LoginBloc, LoginState>(
-                          builder: (context, state) => ButtonPrimary(
-                            text: 'Sign In',
-                            bgColor: Theme.of(context).primaryColor,
-                            enabled: _canLogin && state is! LoginLoading,
-                            isLoading: state is LoginLoading,
-                            onTap: () => context.read<LoginBloc>().add(
-                              LoginSubmitted(
-                                email: _textEditingControllerEmail.text.trim(),
-                                password: _textEditingControllerPassword.text,
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        AppGaps.h32,
-
-                        /// Divider
-                        Row(
-                          children: [
-                            const Expanded(child: Divider()),
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: AppSpacing.custom8,
-                              ),
-                              child: Text(
-                                'Or continue with',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                            ),
-                            const Expanded(child: Divider()),
-                          ],
-                        ),
-
-                        AppGaps.h32,
-
-                        /// Social buttons
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SocialIconButton(
-                              asset: ImageAssets.google(),
-                              onTap: () {},
-                            ),
-                            SizedBox(width: AppSpacing.custom16),
-                            SocialIconButton(
-                              asset: ImageAssets.facebook(),
-                              onTap: () {},
-                            ),
-                            SizedBox(width: AppSpacing.custom16),
-                            SocialIconButton(
-                              asset: ImageAssets.apple(color: Colors.white),
-                              onTap: () {},
-                            ),
-                          ],
+                          builder: (context, state) {
+                            final isEmailLoading = state is LoginLoading;
+                            final isGoogleLoading = state is LoginGoogleLoading;
+                            final isBusy = isEmailLoading || isGoogleLoading;
+                            return Column(
+                              children: [
+                                ButtonPrimary(
+                                  text: 'Sign In',
+                                  bgColor: Theme.of(context).primaryColor,
+                                  enabled: _canLogin && !isBusy,
+                                  isLoading: isEmailLoading,
+                                  onTap: () => context.read<LoginBloc>().add(
+                                    LoginSubmitted(
+                                      email: _textEditingControllerEmail.text
+                                          .trim(),
+                                      password:
+                                          _textEditingControllerPassword.text,
+                                    ),
+                                  ),
+                                ),
+                                AppGaps.h16,
+                                const AuthOrDivider(),
+                                AppGaps.h16,
+                                GoogleSignInButton(
+                                  label: 'Continue with Google',
+                                  isLoading: isGoogleLoading,
+                                  enabled: !isBusy,
+                                  onTap: () => context.read<LoginBloc>().add(
+                                    LoginWithGoogleRequested(
+                                      role: AppConfig.defaultRole,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ],
                     ),

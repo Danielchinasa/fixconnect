@@ -90,6 +90,7 @@ Future<void> showGuestAuthSheet(
   final primary = context.primary;
   final textColor = context.textColor;
   final bgColor = context.bgColor;
+  final navigator = Navigator.of(context);
 
   return showModalBottomSheet<void>(
     context: context,
@@ -142,7 +143,7 @@ Future<void> showGuestAuthSheet(
                 AppNavigator.setPendingRoute(pendingRoute, pendingArguments);
               }
               Navigator.pop(ctx);
-              Navigator.of(context).pushNamed(AppRoutes.login);
+              navigator.pushNamed(AppRoutes.login);
             },
           ),
           AppGaps.h10,
@@ -154,7 +155,7 @@ Future<void> showGuestAuthSheet(
                   AppNavigator.setPendingRoute(pendingRoute, pendingArguments);
                 }
                 Navigator.pop(ctx);
-                Navigator.of(context).pushNamed(AppRoutes.signup);
+                navigator.pushNamed(AppRoutes.signup);
               },
               child: Text(
                 'Create Free Account',

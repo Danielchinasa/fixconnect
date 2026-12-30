@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
@@ -145,6 +146,16 @@ class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
     );
   }
 
+  void _skip() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = context.isDark;
@@ -178,6 +189,16 @@ class _ArtisanVerificationPageState extends State<ArtisanVerificationPage> {
             style: AppTextStyles.header4Bold(color: textColor),
           ),
           centerTitle: true,
+          actions: [
+            if (!_isVerified)
+              TextButton(
+                onPressed: _isSubmitting ? null : _skip,
+                child: Text(
+                  'Skip',
+                  style: AppTextStyles.bodyMediumSemibold(color: accent),
+                ),
+              ),
+          ],
         ),
         body: ListView(
           padding: EdgeInsets.fromLTRB(

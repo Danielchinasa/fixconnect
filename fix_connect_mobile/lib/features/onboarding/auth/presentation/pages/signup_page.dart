@@ -4,12 +4,16 @@ import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
+import 'package:fix_connect_mobile/core/di/injection_container.dart';
+import 'package:fix_connect_mobile/core/network/token_storage.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
+import 'package:fix_connect_mobile/core/widgets/city_area_picker_sheet.dart';
+import 'package:fix_connect_mobile/core/widgets/google_sign_in_button.dart';
 import 'package:fix_connect_mobile/core/widgets/input_primary.dart';
-import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/models/otp_args.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/data/services/google_auth_service.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/presentation/blocs/signup_bloc.dart';
 import 'package:flutter/gestures.dart';
@@ -96,63 +100,16 @@ class _SignupPageState extends State<SignupPage> {
     super.dispose();
   }
 
-  void _showCityPicker(Color accent) {
-    final textColor = context.textColor;
-    showModalBottomSheet<void>(
-      context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppSpacing.custom24),
-        ),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Select your city',
-                style: AppTextStyles.bodyLargeBold(color: textColor),
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: ArtisanLocationHelper.supportedCities
-                      .map(
-                        (city) => ListTile(
-                          leading: Icon(
-                            Icons.location_on_outlined,
-                            color: accent,
-                          ),
-                          title: Text(
-                            city,
-                            style: AppTextStyles.bodyMediumMedium(
-                              color: textColor,
-                            ),
-                          ),
-                          trailing:
-                              _cityCtrl.text.trim().toLowerCase() ==
-                                  city.toLowerCase()
-                              ? Icon(Icons.check, color: accent)
-                              : null,
-                          contentPadding: EdgeInsets.zero,
-                          onTap: () {
-                            _cityCtrl.text = city;
-                            Navigator.pop(sheetCtx);
-                          },
-                        ),
-                      )
-                      .toList(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+  Future<void> _showCityAreaPicker() async {
+    final picked = await showCityAreaPickerSheet(
+      context,
+      currentLocation: _cityCtrl.text,
+      title: 'Select Your City & Area',
+      subtitle: 'Pick your neighborhood (e.g. Lugbe, Abuja)',
     );
+    if (picked != null && mounted) {
+      _cityCtrl.text = picked.displayLabel;
+    }
   }
 
   void _goBackToLogin() {
@@ -171,6 +128,15 @@ class _SignupPageState extends State<SignupPage> {
         city: _cityCtrl.text.trim(),
       ),
     );
+  }
+
+  void _clearWrongRoleSession() {
+    if (sl.isRegistered<TokenStorage>()) {
+      sl<TokenStorage>().clear();
+    }
+    if (sl.isRegistered<GoogleAuthService>()) {
+      sl<GoogleAuthService>().signOut();
+    }
   }
 
   @override
@@ -194,6 +160,47 @@ class _SignupPageState extends State<SignupPage> {
                   : UserRole.customer,
             ),
           );
+        } else if (state is SignupGoogleSuccess) {
+          final role = state.user.role;
+          if (AppConfig.isArtisan && role != UserRole.artisan) {
+            _clearWrongRoleSession();
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: const Text(
+                    'This is a Customer account. Please sign in with a Worker account.',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  backgroundColor: scheme.error,
+                ),
+              );
+            return;
+          }
+          if (AppConfig.isCustomer && role == UserRole.artisan) {
+            _clearWrongRoleSession();
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: const Text(
+                    'This is a Worker account. Please use the FixConnect Pro app.',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  backgroundColor: scheme.error,
+                ),
+              );
+            return;
+          }
+          if (AppConfig.isArtisan && state.isNewUser) {
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              AppRoutes.artisanSetup,
+              (_) => false,
+              arguments: state.user,
+            );
+            return;
+          }
+          context.read<AuthCubit>().logIn(state.user);
         } else if (state is SignupFailure) {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
@@ -324,14 +331,14 @@ class _SignupPageState extends State<SignupPage> {
                         ),
                         AppGaps.h10,
 
-                        // ── City ────────────────────────────────────────────
+                        // ── City & Area ─────────────────────────────────────
                         GestureDetector(
-                          onTap: () => _showCityPicker(accent),
+                          onTap: _showCityAreaPicker,
                           child: AbsorbPointer(
                             child: InputPrimary(
                               focusNode: _cityFocus,
                               controller: _cityCtrl,
-                              label: 'Select your city',
+                              label: 'Select your city & area',
                               prefixIcon: Icon(
                                 Icons.location_on_outlined,
                                 color: accent,
@@ -407,15 +414,38 @@ class _SignupPageState extends State<SignupPage> {
                         ],
                         AppGaps.h24,
 
-                        // ── Create Account Button ───────────────────────────
+                        // ── Create Account & Google Buttons ─────────────────
                         BlocBuilder<SignupBloc, SignupState>(
-                          builder: (context, state) => ButtonPrimary(
-                            enabled: _canSignUp && state is! SignupLoading,
-                            isLoading: state is SignupLoading,
-                            text: 'Create Account',
-                            bgColor: primary,
-                            onTap: _submit,
-                          ),
+                          builder: (context, state) {
+                            final isFormLoading = state is SignupLoading;
+                            final isGoogleLoading =
+                                state is SignupGoogleLoading;
+                            final isBusy = isFormLoading || isGoogleLoading;
+                            return Column(
+                              children: [
+                                ButtonPrimary(
+                                  enabled: _canSignUp && !isBusy,
+                                  isLoading: isFormLoading,
+                                  text: 'Create Account',
+                                  bgColor: primary,
+                                  onTap: _submit,
+                                ),
+                                AppGaps.h16,
+                                const AuthOrDivider(),
+                                AppGaps.h16,
+                                GoogleSignInButton(
+                                  label: 'Continue with Google',
+                                  isLoading: isGoogleLoading,
+                                  enabled: !isBusy,
+                                  onTap: () => context.read<SignupBloc>().add(
+                                    SignupWithGoogleRequested(
+                                      role: _selectedRole,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                         AppGaps.h16,
 

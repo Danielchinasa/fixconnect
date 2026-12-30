@@ -13,14 +13,27 @@ class WorkSampleItem {
     this.caption,
   });
 
-  factory WorkSampleItem.fromJson(Map<String, dynamic> json) => WorkSampleItem(
-    id: json['id'] as String? ?? '',
-    imageUrl: ApiConstants.resolveUrl(json['imageUrl'] as String?) ?? '',
-    caption: json['caption'] as String?,
-  );
+  factory WorkSampleItem.fromJson(Map<String, dynamic> json) {
+    final rawUrl =
+        (json['imageUrl'] ?? json['url'] ?? json['image_url']) as String?;
+    return WorkSampleItem(
+      id: json['id'] as String? ?? '',
+      imageUrl: ApiConstants.resolveUrl(rawUrl) ?? '',
+      caption: json['caption'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'imageUrl': imageUrl,
+    if (caption != null) 'caption': caption,
+  };
 }
 
 class ArtisanModel {
+  /// Maximum number of service categories an artisan can offer.
+  static const int maxCategories = 3;
+
   final String id;
   final String name;
   final String specialty;
@@ -53,7 +66,7 @@ class ArtisanModel {
     required this.specialty,
     required this.rating,
     this.reviews = 0,
-    required this.startingPrice,
+    this.startingPrice = '',
     required this.isVerified,
     required this.isOnline,
     this.isFeatured = false,
@@ -79,6 +92,15 @@ class ArtisanModel {
     if (parts.isEmpty || parts.first.isEmpty) return '?';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  /// Comma-separated summary of the artisan's offered services, falling back to
+  /// [specialty] when no structured categories are attached.
+  String get servicesSummary {
+    if (categories.isNotEmpty) {
+      return categories.map((c) => c.name).join(', ');
+    }
+    return specialty;
   }
 
   /// Consistent avatar background colour, deterministically derived from [id].
@@ -142,16 +164,28 @@ class ArtisanModel {
       kycStatus: kyc?['status'] as String?,
       kycIdType: kyc?['idType'] as String?,
       kycRejectionReason: kyc?['rejectionReason'] as String?,
-      workSamples: _parseWorkSamples(json['workSamples']),
+      workSamples: _parseWorkSamples(
+        json['workSamples'] ?? json['work_samples'],
+      ),
     );
   }
 
   static List<WorkSampleItem> _parseWorkSamples(dynamic raw) {
     if (raw is! List) return const [];
-    return raw
-        .whereType<Map<String, dynamic>>()
-        .map(WorkSampleItem.fromJson)
-        .toList();
+    final result = <WorkSampleItem>[];
+    for (var i = 0; i < raw.length; i++) {
+      final item = raw[i];
+      if (item is Map<String, dynamic>) {
+        final parsed = WorkSampleItem.fromJson(item);
+        if (parsed.imageUrl.isNotEmpty) result.add(parsed);
+      } else if (item is String && item.isNotEmpty) {
+        final resolved = ApiConstants.resolveUrl(item) ?? '';
+        if (resolved.isNotEmpty) {
+          result.add(WorkSampleItem(id: 'sample-$i', imageUrl: resolved));
+        }
+      }
+    }
+    return result;
   }
 
   static List<ServiceCategoryModel> _parseCategories(dynamic raw) {
@@ -220,6 +254,7 @@ class ArtisanModel {
     'categories': categories
         .map((c) => {'category': {'id': c.id, 'name': c.name}})
         .toList(),
+    'workSamples': workSamples.map((w) => w.toJson()).toList(),
   };
 
   // ── Helpers ─────────────────────────────────────────────────────────────────

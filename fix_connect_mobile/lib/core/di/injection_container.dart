@@ -9,8 +9,10 @@ import 'package:fix_connect_mobile/core/network/api_client.dart';
 import 'package:fix_connect_mobile/core/network/token_storage.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/repositories/auth_repository_impl.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/data/services/google_auth_service.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/repositories/auth_repository.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/forgot_password_usecase.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/google_sign_in_usecase.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/login_usecase.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/reset_password_usecase.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/send_otp_usecase.dart';
@@ -88,9 +90,14 @@ Future<void> initDependencies() async {
     () => AuthRepositoryImpl(sl<AuthRemoteDataSource>()),
   );
 
+  sl.registerLazySingleton<GoogleAuthService>(() => GoogleAuthServiceImpl());
+
   // ── Auth: Use cases ────────────────────────────────────────────────────────
   sl.registerLazySingleton<LoginUseCase>(
     () => LoginUseCase(sl<AuthRepository>()),
+  );
+  sl.registerLazySingleton<GoogleSignInUseCase>(
+    () => GoogleSignInUseCase(sl<GoogleAuthService>(), sl<AuthRepository>()),
   );
   sl.registerLazySingleton<SignupUseCase>(
     () => SignupUseCase(sl<AuthRepository>()),
@@ -110,12 +117,16 @@ Future<void> initDependencies() async {
 
   // ── Auth: BLoCs (factories — new instance per page) ────────────────────────
   sl.registerFactory<LoginBloc>(
-    () => LoginBloc(loginUseCase: sl<LoginUseCase>()),
+    () => LoginBloc(
+      loginUseCase: sl<LoginUseCase>(),
+      googleSignInUseCase: sl<GoogleSignInUseCase>(),
+    ),
   );
   sl.registerFactory<SignupBloc>(
     () => SignupBloc(
       signupUseCase: sl<SignupUseCase>(),
       sendOtpUseCase: sl<SendOtpUseCase>(),
+      googleSignInUseCase: sl<GoogleSignInUseCase>(),
     ),
   );
   sl.registerFactory<OtpBloc>(

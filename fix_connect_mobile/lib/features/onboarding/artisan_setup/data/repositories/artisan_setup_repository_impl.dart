@@ -28,7 +28,6 @@ class ArtisanSetupRepositoryImpl implements ArtisanSetupRepository {
     required String specialty,
     required String bio,
     required String location,
-    required int startingPrice,
     required String responseTime,
     required Map<String, String?> weeklySchedule,
   }) => _safeCall(
@@ -36,7 +35,7 @@ class ArtisanSetupRepositoryImpl implements ArtisanSetupRepository {
       'specialty': specialty,
       'bio': bio,
       'location': location,
-      'startingPrice': startingPrice,
+      'startingPrice': 0,
       'responseTime': responseTime,
       'weeklySchedule': weeklySchedule,
       'isOnline': true,

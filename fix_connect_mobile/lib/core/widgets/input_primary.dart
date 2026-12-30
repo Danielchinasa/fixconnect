@@ -48,6 +48,7 @@ class _InputPrimaryState extends State<InputPrimary> {
   }
 
   void _handleFocusChange() {
+    if (!mounted) return;
     setState(() {
       isFocused = widget.focusNode.hasFocus;
     });

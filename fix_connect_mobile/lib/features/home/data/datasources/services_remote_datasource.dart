@@ -3,8 +3,13 @@ import 'package:fix_connect_mobile/core/network/api_client.dart';
 import 'package:fix_connect_mobile/features/home/data/models/service_category_model.dart';
 
 abstract interface class ServicesRemoteDataSource {
-  /// Fetches all active service categories from GET /service-categories.
-  Future<List<ServiceCategoryModel>> getCategories();
+  /// Fetches a page of active service categories from
+  /// `GET /service-categories?page=&limit=&search=`.
+  Future<PaginatedServices> getCategories({
+    int page = 1,
+    int limit = 20,
+    String? search,
+  });
 }
 
 class ServicesRemoteDataSourceImpl implements ServicesRemoteDataSource {
@@ -13,13 +18,24 @@ class ServicesRemoteDataSourceImpl implements ServicesRemoteDataSource {
   final ApiClient _api;
 
   @override
-  Future<List<ServiceCategoryModel>> getCategories() async {
-    final response = await _api.get<List<dynamic>>(
+  Future<PaginatedServices> getCategories({
+    int page = 1,
+    int limit = 20,
+    String? search,
+  }) async {
+    final trimmedSearch = search?.trim() ?? '';
+    final response = await _api.get<dynamic>(
       ApiConstants.serviceCategories,
+      queryParameters: {
+        'page': page,
+        'limit': limit.clamp(1, 100),
+        if (trimmedSearch.isNotEmpty) 'search': trimmedSearch,
+      },
     );
-    return (response.data ?? [])
-        .cast<Map<String, dynamic>>()
-        .map(ServiceCategoryModel.fromJson)
-        .toList();
+    return PaginatedServices.fromJson(
+      response.data,
+      fallbackPage: page,
+      fallbackLimit: limit,
+    );
   }
 }

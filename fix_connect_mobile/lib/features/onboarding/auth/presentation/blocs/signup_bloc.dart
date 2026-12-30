@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:fix_connect_mobile/core/errors/result.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/google_sign_in_usecase.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/send_otp_usecase.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/usecases/signup_usecase.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -36,6 +38,15 @@ final class SignupSubmitted extends SignupEvent {
   List<Object?> get props => [firstName, lastName, email, phone, role, city];
 }
 
+final class SignupWithGoogleRequested extends SignupEvent {
+  const SignupWithGoogleRequested({required this.role});
+
+  final String role;
+
+  @override
+  List<Object?> get props => [role];
+}
+
 // ── States ────────────────────────────────────────────────────────────────────
 
 sealed class SignupState extends Equatable {
@@ -53,6 +64,10 @@ final class SignupLoading extends SignupState {
   const SignupLoading();
 }
 
+final class SignupGoogleLoading extends SignupState {
+  const SignupGoogleLoading();
+}
+
 /// Signup API call succeeded — the OTP has been sent to [email].
 final class SignupSuccess extends SignupState {
   const SignupSuccess(this.email);
@@ -61,6 +76,17 @@ final class SignupSuccess extends SignupState {
 
   @override
   List<Object?> get props => [email];
+}
+
+/// Google Sign-In succeeded directly (email already verified by Google).
+final class SignupGoogleSuccess extends SignupState {
+  const SignupGoogleSuccess(this.user, {this.isNewUser = false});
+
+  final UserEntity user;
+  final bool isNewUser;
+
+  @override
+  List<Object?> get props => [user, isNewUser];
 }
 
 final class SignupFailure extends SignupState {
@@ -82,14 +108,18 @@ class SignupBloc extends Bloc<SignupEvent, SignupState> {
   SignupBloc({
     required SignupUseCase signupUseCase,
     required SendOtpUseCase sendOtpUseCase,
+    GoogleSignInUseCase? googleSignInUseCase,
   }) : _signupUseCase = signupUseCase,
        _sendOtpUseCase = sendOtpUseCase,
+       _googleSignInUseCase = googleSignInUseCase,
        super(const SignupInitial()) {
     on<SignupSubmitted>(_onSubmitted);
+    on<SignupWithGoogleRequested>(_onGoogleRequested);
   }
 
   final SignupUseCase _signupUseCase;
   final SendOtpUseCase _sendOtpUseCase;
+  final GoogleSignInUseCase? _googleSignInUseCase;
 
   Future<void> _onSubmitted(
     SignupSubmitted event,
@@ -118,6 +148,29 @@ class SignupBloc extends Bloc<SignupEvent, SignupState> {
             emit(SignupSuccess(event.email));
           case Err(:final failure):
             emit(SignupFailure(failure.message));
+        }
+      case Err(:final failure):
+        emit(SignupFailure(failure.message));
+    }
+  }
+
+  Future<void> _onGoogleRequested(
+    SignupWithGoogleRequested event,
+    Emitter<SignupState> emit,
+  ) async {
+    final useCase = _googleSignInUseCase;
+    if (useCase == null) {
+      emit(const SignupFailure('Google Sign-In is unavailable.'));
+      return;
+    }
+    emit(const SignupGoogleLoading());
+    final result = await useCase(GoogleSignInParams(role: event.role));
+    switch (result) {
+      case Ok(:final value):
+        if (value == null) {
+          emit(const SignupInitial());
+        } else {
+          emit(SignupGoogleSuccess(value.user, isNewUser: value.isNewUser));
         }
       case Err(:final failure):
         emit(SignupFailure(failure.message));

@@ -6,10 +6,11 @@ import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
+import 'package:fix_connect_mobile/core/widgets/city_area_picker_sheet.dart';
 import 'package:fix_connect_mobile/core/widgets/network_svg_icon.dart';
+import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/data/models/service_category_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/services_cubit.dart';
-import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:fix_connect_mobile/features/onboarding/artisan_setup/presentation/cubit/artisan_setup_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
@@ -34,7 +35,27 @@ class ArtisanSetupPage extends StatefulWidget {
 class _ArtisanSetupPageState extends State<ArtisanSetupPage> {
   final _pageController = PageController();
   int _step = 0;
-  String? _selectedCategoryId;
+  final List<String> _selectedCategoryIds = [];
+
+  void _toggleCategory(BuildContext ctx, String id) {
+    if (_selectedCategoryIds.contains(id)) {
+      setState(() => _selectedCategoryIds.remove(id));
+      return;
+    }
+    if (_selectedCategoryIds.length >= ArtisanModel.maxCategories) {
+      ScaffoldMessenger.of(ctx)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'You can select up to ${ArtisanModel.maxCategories} services',
+            ),
+          ),
+        );
+      return;
+    }
+    setState(() => _selectedCategoryIds.add(id));
+  }
 
   void _goToStep(int step) {
     setState(() => _step = step);
@@ -124,24 +145,24 @@ class _ArtisanSetupPageState extends State<ArtisanSetupPage> {
                               primary: primary,
                               isDark: isDark,
                               surfaceColor: ctx.surfaceColor,
-                              selectedId: _selectedCategoryId,
-                              onSelected: (id) {
-                                setState(() => _selectedCategoryId = id);
-                              },
+                              selectedIds: _selectedCategoryIds,
+                              onToggle: (id) => _toggleCategory(ctx, id),
                               onSubmit: () {
-                                if (_selectedCategoryId == null) {
-                                  ScaffoldMessenger.of(ctx).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Please select a service category',
+                                if (_selectedCategoryIds.isEmpty) {
+                                  ScaffoldMessenger.of(ctx)
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Please select at least one service',
+                                        ),
                                       ),
-                                    ),
-                                  );
+                                    );
                                   return;
                                 }
-                                ctx.read<ArtisanSetupCubit>().setCategories([
-                                  _selectedCategoryId!,
-                                ]);
+                                ctx.read<ArtisanSetupCubit>().setCategories(
+                                  List<String>.from(_selectedCategoryIds),
+                                );
                               },
                             ),
                           ],
@@ -279,7 +300,6 @@ class _ProfileStepState extends State<_ProfileStep> {
   final _specialtyCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
   final _locationCtrl = TextEditingController();
-  final _priceCtrl = TextEditingController();
   String _responseTime = 'Within 2 hours';
 
   final Map<String, bool> _dayEnabled = {
@@ -294,67 +314,22 @@ class _ProfileStepState extends State<_ProfileStep> {
     _specialtyCtrl.dispose();
     _bioCtrl.dispose();
     _locationCtrl.dispose();
-    _priceCtrl.dispose();
     for (final c in _dayTimeCtrl.values) {
       c.dispose();
     }
     super.dispose();
   }
 
-  void _showCityPicker() {
-    showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Select your city',
-                style: AppTextStyles.bodyLargeBold(color: widget.textColor),
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: ArtisanLocationHelper.supportedCities
-                      .map(
-                        (city) => ListTile(
-                          leading: Icon(
-                            Icons.location_on_outlined,
-                            color: widget.primary,
-                          ),
-                          title: Text(
-                            city,
-                            style: AppTextStyles.bodyMediumMedium(
-                              color: widget.textColor,
-                            ),
-                          ),
-                          trailing:
-                              _locationCtrl.text.trim().toLowerCase() ==
-                                  city.toLowerCase()
-                              ? Icon(Icons.check, color: widget.primary)
-                              : null,
-                          contentPadding: EdgeInsets.zero,
-                          onTap: () {
-                            setState(() => _locationCtrl.text = city);
-                            Navigator.pop(sheetCtx);
-                          },
-                        ),
-                      )
-                      .toList(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+  Future<void> _showCityAreaPicker() async {
+    final picked = await showCityAreaPickerSheet(
+      context,
+      currentLocation: _locationCtrl.text,
+      title: 'Select Your City & Area',
+      subtitle: 'Pick the neighborhood where you work (e.g. Lugbe, Abuja)',
     );
+    if (picked != null && mounted) {
+      setState(() => _locationCtrl.text = picked.displayLabel);
+    }
   }
 
   void _submit() {
@@ -363,12 +338,10 @@ class _ProfileStepState extends State<_ProfileStep> {
       for (final d in _days)
         d: _dayEnabled[d]! ? _dayTimeCtrl[d]!.text.trim() : null,
     };
-    final price = int.tryParse(_priceCtrl.text.replaceAll(',', '')) ?? 0;
     context.read<ArtisanSetupCubit>().createProfile(
       specialty: _specialtyCtrl.text.trim(),
       bio: _bioCtrl.text.trim(),
       location: _locationCtrl.text.trim(),
-      startingPrice: price,
       responseTime: _responseTime,
       weeklySchedule: schedule,
     );
@@ -440,7 +413,7 @@ class _ProfileStepState extends State<_ProfileStep> {
                 const SizedBox(height: 6),
                 _InputField(
                   controller: _specialtyCtrl,
-                  hint: 'e.g. Plumber, Electrician, Carpenter',
+                  hint: 'e.g. Hair Stylist & Nail Tech, Plumber',
                   textColor: widget.textColor,
                   surfaceColor: widget.surfaceColor,
                   primary: widget.primary,
@@ -471,15 +444,15 @@ class _ProfileStepState extends State<_ProfileStep> {
                 ),
                 AppGaps.h16,
 
-                // Location
-                _FieldLabel('City *', widget.textColor),
+                // Location (City & Area)
+                _FieldLabel('City & Area *', widget.textColor),
                 const SizedBox(height: 6),
                 GestureDetector(
-                  onTap: _showCityPicker,
+                  onTap: _showCityAreaPicker,
                   child: AbsorbPointer(
                     child: _InputField(
                       controller: _locationCtrl,
-                      hint: 'Select your city',
+                      hint: 'Select your city & area (e.g. Lugbe, Abuja)',
                       textColor: widget.textColor,
                       surfaceColor: widget.surfaceColor,
                       primary: widget.primary,
@@ -489,28 +462,6 @@ class _ProfileStepState extends State<_ProfileStep> {
                           (v == null || v.trim().isEmpty) ? 'Required' : null,
                     ),
                   ),
-                ),
-                AppGaps.h16,
-
-                // Starting price
-                _FieldLabel('Starting price *', widget.textColor),
-                const SizedBox(height: 6),
-                _InputField(
-                  controller: _priceCtrl,
-                  hint: '5000',
-                  textColor: widget.textColor,
-                  surfaceColor: widget.surfaceColor,
-                  primary: widget.primary,
-                  isDark: widget.isDark,
-                  keyboardType: TextInputType.number,
-                  prefixText: '₦ ',
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return 'Required';
-                    final n = int.tryParse(v);
-                    if (n == null || n <= 0) return 'Enter a valid price';
-                    return null;
-                  },
                 ),
                 AppGaps.h16,
 
@@ -598,8 +549,8 @@ class _CategoriesStep extends StatelessWidget {
     required this.primary,
     required this.isDark,
     required this.surfaceColor,
-    required this.selectedId,
-    required this.onSelected,
+    required this.selectedIds,
+    required this.onToggle,
     required this.onSubmit,
   });
 
@@ -607,12 +558,14 @@ class _CategoriesStep extends StatelessWidget {
   final Color primary;
   final bool isDark;
   final Color surfaceColor;
-  final String? selectedId;
-  final void Function(String id) onSelected;
+  final List<String> selectedIds;
+  final void Function(String id) onToggle;
   final VoidCallback onSubmit;
 
   @override
   Widget build(BuildContext context) {
+    final limitReached = selectedIds.length >= ArtisanModel.maxCategories;
+
     return BlocBuilder<ServicesCubit, ServicesCubitState>(
       builder: (context, catState) {
         final categories = catState is ServicesLoaded
@@ -634,10 +587,53 @@ class _CategoriesStep extends StatelessWidget {
               ),
               AppGaps.h4,
               Text(
-                'Choose one to get started, you can change this later.',
+                'Select up to ${ArtisanModel.maxCategories} services you provide. You can update these anytime.',
                 style: AppTextStyles.bodyMediumRegular(
                   color: textColor.withValues(alpha: 0.55),
                 ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selectedIds.isNotEmpty
+                          ? primary.withValues(alpha: 0.12)
+                          : surfaceColor,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: selectedIds.isNotEmpty
+                            ? primary.withValues(alpha: 0.3)
+                            : textColor.withValues(alpha: 0.1),
+                      ),
+                    ),
+                    child: Text(
+                      '${selectedIds.length}/${ArtisanModel.maxCategories} selected',
+                      style: AppTextStyles.bodySmallSemibold(
+                        color: selectedIds.isNotEmpty
+                            ? primary
+                            : textColor.withValues(alpha: 0.55),
+                      ),
+                    ),
+                  ),
+                  if (limitReached) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Max reached — tap a service to remove',
+                        style: AppTextStyles.bodySmallRegular(
+                          color: textColor.withValues(alpha: 0.5),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ],
               ),
               AppGaps.h24,
               if (catState is ServicesLoading || catState is ServicesInitial)
@@ -647,23 +643,102 @@ class _CategoriesStep extends StatelessWidget {
                     child: CircularProgressIndicator(),
                   ),
                 )
-              else
+              else if (catState is ServicesError)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Unable to load services',
+                          style: AppTextStyles.bodyMediumBold(color: textColor),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: () =>
+                              context.read<ServicesCubit>().load(),
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Try Again'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else ...[
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
                   children: categories.map((cat) {
-                    final selected = cat.id == selectedId;
+                    final selected = selectedIds.contains(cat.id);
+                    final dimmed = limitReached && !selected;
                     return _CategoryChip(
                       category: cat,
                       selected: selected,
+                      dimmed: dimmed,
                       primary: primary,
                       textColor: textColor,
                       surfaceColor: surfaceColor,
                       isDark: isDark,
-                      onTap: () => onSelected(cat.id),
+                      onTap: () => onToggle(cat.id),
                     );
                   }).toList(),
                 ),
+                if (catState is ServicesLoaded &&
+                    (catState.isLoadingMore ||
+                        catState.loadMoreError != null ||
+                        catState.hasNextPage)) ...[
+                  AppGaps.h16,
+                  Center(
+                    child: catState.isLoadingMore
+                        ? SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: primary,
+                            ),
+                          )
+                        : catState.loadMoreError != null
+                        ? TextButton.icon(
+                            onPressed: () =>
+                                context.read<ServicesCubit>().loadMore(),
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text('Retry loading more'),
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    context.read<ServicesCubit>().loadMore(),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: primary,
+                                  side: BorderSide(
+                                    color: primary.withValues(alpha: 0.35),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.expand_more_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Load more services'),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Showing ${categories.length} of ${catState.effectiveTotal} services',
+                                style: AppTextStyles.bodySmallRegular(
+                                  color: textColor.withValues(alpha: 0.5),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ],
+              ],
               AppGaps.h32,
               BlocBuilder<ArtisanSetupCubit, ArtisanSetupState>(
                 builder: (context, state) {
@@ -694,6 +769,7 @@ class _CategoryChip extends StatelessWidget {
   const _CategoryChip({
     required this.category,
     required this.selected,
+    this.dimmed = false,
     required this.primary,
     required this.textColor,
     required this.surfaceColor,
@@ -703,6 +779,7 @@ class _CategoryChip extends StatelessWidget {
 
   final ServiceCategoryModel category;
   final bool selected;
+  final bool dimmed;
   final Color primary;
   final Color textColor;
   final Color surfaceColor;
@@ -713,60 +790,64 @@ class _CategoryChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
+      child: AnimatedOpacity(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? primary.withValues(alpha: 0.12) : surfaceColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected
-                ? primary
-                : isDark
-                ? Colors.white.withValues(alpha: 0.1)
-                : Colors.black.withValues(alpha: 0.08),
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (selected)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: Icon(Icons.check_rounded, size: 14, color: primary),
-              ),
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: category.iconSvg != null && category.iconSvg!.isNotEmpty
-                  ? SvgPicture.string(
-                      category.iconSvg!,
-                      colorFilter: ColorFilter.mode(
-                        selected ? primary : textColor.withValues(alpha: 0.6),
-                        BlendMode.srcIn,
-                      ),
-                    )
-                  : Icon(
-                      NetworkSvgIcon.iconForCategory(category.name),
-                      size: 16,
-                      color: selected
-                          ? primary
-                          : textColor.withValues(alpha: 0.6),
-                    ),
+        opacity: dimmed ? 0.5 : 1.0,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? primary.withValues(alpha: 0.12) : surfaceColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected
+                  ? primary
+                  : isDark
+                  ? Colors.white.withValues(alpha: 0.1)
+                  : Colors.black.withValues(alpha: 0.08),
+              width: selected ? 1.5 : 1,
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                category.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.bodySmallMedium(
-                  color: selected ? primary : textColor,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Icon(Icons.check_rounded, size: 14, color: primary),
+                ),
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: category.iconSvg != null && category.iconSvg!.isNotEmpty
+                    ? SvgPicture.string(
+                        category.iconSvg!,
+                        colorFilter: ColorFilter.mode(
+                          selected ? primary : textColor.withValues(alpha: 0.6),
+                          BlendMode.srcIn,
+                        ),
+                      )
+                    : Icon(
+                        NetworkSvgIcon.iconForCategory(category.name),
+                        size: 16,
+                        color: selected
+                            ? primary
+                            : textColor.withValues(alpha: 0.6),
+                      ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  category.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodySmallMedium(
+                    color: selected ? primary : textColor,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -946,10 +1027,7 @@ class _InputField extends StatelessWidget {
     required this.primary,
     required this.isDark,
     this.maxLines = 1,
-    this.keyboardType,
-    this.prefixText,
     this.prefixIcon,
-    this.inputFormatters,
     this.validator,
   });
 
@@ -960,10 +1038,7 @@ class _InputField extends StatelessWidget {
   final Color primary;
   final bool isDark;
   final int maxLines;
-  final TextInputType? keyboardType;
-  final String? prefixText;
   final IconData? prefixIcon;
-  final List<TextInputFormatter>? inputFormatters;
   final String? Function(String?)? validator;
 
   @override
@@ -975,8 +1050,6 @@ class _InputField extends StatelessWidget {
     return TextFormField(
       controller: controller,
       maxLines: maxLines,
-      keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
       validator: validator,
       style: AppTextStyles.bodyMediumRegular(color: textColor),
       decoration: InputDecoration(
@@ -984,8 +1057,6 @@ class _InputField extends StatelessWidget {
         hintStyle: AppTextStyles.bodyMediumRegular(
           color: textColor.withValues(alpha: 0.35),
         ),
-        prefixText: prefixText,
-        prefixStyle: AppTextStyles.bodyMediumRegular(color: textColor),
         prefixIcon: prefixIcon != null
             ? Icon(
                 prefixIcon,

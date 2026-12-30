@@ -17,7 +17,6 @@ import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan/ar
 import 'package:fix_connect_mobile/features/home/presentation/widgets/profile/avatar_fullscreen_page.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/profile/profile_common_widgets.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/profile/profile_hero_header.dart';
-import 'package:fix_connect_mobile/features/home/presentation/widgets/profile/profile_work_sample_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -112,7 +111,7 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
         final reviews = state is ArtisanProfileLoaded
             ? state.reviews
             : <ReviewModel>[];
-        final samples = workSamplesForSpecialty(artisan.specialty);
+        final activeBooking = _findActiveBooking(context, artisan);
         final bgColor = isDark
             ? AppColors.darkBackground
             : AppColors.lightBackground;
@@ -133,7 +132,9 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
                   physics: const BouncingScrollPhysics(),
                   slivers: [
                     SliverAppBar(
-                      expandedHeight: 340.0,
+                      expandedHeight: artisan.categories.length > 1
+                          ? 376.0
+                          : 340.0,
                       pinned: true,
                       stretch: true,
                       elevation: _isCollapsed ? 2 : 0,
@@ -169,22 +170,6 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
                           isDark: isDark,
                         ),
                       ),
-                      actions: [
-                        ProfileCircleIconButton(
-                          icon: Icons.share_rounded,
-                          onTap: () {},
-                          isCollapsed: _isCollapsed,
-                          isDark: isDark,
-                        ),
-                        const SizedBox(width: 6),
-                        ProfileCircleIconButton(
-                          icon: Icons.bookmark_border_rounded,
-                          onTap: () {},
-                          isCollapsed: _isCollapsed,
-                          isDark: isDark,
-                        ),
-                        const SizedBox(width: 8),
-                      ],
                       flexibleSpace: FlexibleSpaceBar(
                         collapseMode: CollapseMode.pin,
                         stretchModes: const [StretchMode.zoomBackground],
@@ -210,6 +195,7 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
                     SliverToBoxAdapter(
                       child: _InfoRow(
                         artisan: artisan,
+                        showPhone: activeBooking != null,
                         textColor: textColor,
                         surfaceColor: surfaceColor,
                         primary: accent,
@@ -231,7 +217,10 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
                       child: SizedBox(height: AppSpacing.custom16),
                     ),
                     SliverToBoxAdapter(
-                      child: ArtisanWorkSamplesSection(samples: samples),
+                      child: ArtisanWorkSamplesSection(
+                        samples: artisan.workSamples,
+                        isLoading: isLoading,
+                      ),
                     ),
                     SliverToBoxAdapter(
                       child: SizedBox(height: AppSpacing.custom16),
@@ -259,33 +248,33 @@ class _ArtisanProfileViewState extends State<_ArtisanProfileView> {
                   ),
               ],
             ),
-            bottomNavigationBar: _buildBookingBar(context, artisan),
+            bottomNavigationBar: ArtisanBookingBar(
+              artisan: artisan,
+              activeBooking: activeBooking,
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _buildBookingBar(BuildContext context, ArtisanModel artisan) {
+  BookingModel? _findActiveBooking(BuildContext context, ArtisanModel artisan) {
     final isAuthenticated =
         context.watch<AuthCubit>().state is AuthAuthenticated;
-    BookingModel? activeBooking;
-    if (isAuthenticated) {
-      final bookingsState = context.watch<MyBookingsCubit>().state;
-      if (bookingsState is MyBookingsLoaded) {
-        for (final b in bookingsState.bookings) {
-          final isOpen =
-              b.status != BookingStatus.completed &&
-              b.status != BookingStatus.cancelled &&
-              b.status != BookingStatus.declined;
-          if (b.artisanId == artisan.id && isOpen) {
-            activeBooking = b;
-            break;
-          }
+    if (!isAuthenticated) return null;
+    final bookingsState = context.watch<MyBookingsCubit>().state;
+    if (bookingsState is MyBookingsLoaded) {
+      for (final b in bookingsState.bookings) {
+        final isOpen =
+            b.status != BookingStatus.completed &&
+            b.status != BookingStatus.cancelled &&
+            b.status != BookingStatus.declined;
+        if (b.artisanId == artisan.id && isOpen) {
+          return b;
         }
       }
     }
-    return ArtisanBookingBar(artisan: artisan, activeBooking: activeBooking);
+    return null;
   }
 }
 
@@ -368,15 +357,17 @@ class _StatsRow extends StatelessWidget {
   }
 }
 
-// ── Info row (Location + Phone) ───────────────────────────────────────────────
+// ── Info row (Location + Response Time / Phone after booking) ─────────────────
 class _InfoRow extends StatelessWidget {
   final ArtisanModel artisan;
+  final bool showPhone;
   final Color textColor;
   final Color surfaceColor;
   final Color primary;
 
   const _InfoRow({
     required this.artisan,
+    required this.showPhone,
     required this.textColor,
     required this.surfaceColor,
     required this.primary,
@@ -384,6 +375,8 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final canDisplayPhone = showPhone && artisan.phone.trim().isNotEmpty;
+
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: AppSpacing.custom16),
       child: Row(
@@ -402,14 +395,25 @@ class _InfoRow extends StatelessWidget {
           ),
           SizedBox(width: AppSpacing.custom8),
           Expanded(
-            child: ProfileInfoCard(
-              icon: Icons.phone_rounded,
-              iconColor: primary,
-              label: 'Phone',
-              value: artisan.phone.isNotEmpty ? artisan.phone : 'N/A',
-              surfaceColor: surfaceColor,
-              textColor: textColor,
-            ),
+            child: canDisplayPhone
+                ? ProfileInfoCard(
+                    icon: Icons.phone_rounded,
+                    iconColor: primary,
+                    label: 'Phone',
+                    value: artisan.phone.trim(),
+                    surfaceColor: surfaceColor,
+                    textColor: textColor,
+                  )
+                : ProfileInfoCard(
+                    icon: Icons.schedule_rounded,
+                    iconColor: primary,
+                    label: 'Response Time',
+                    value: artisan.responseTime.isNotEmpty
+                        ? artisan.responseTime
+                        : 'Fast reply',
+                    surfaceColor: surfaceColor,
+                    textColor: textColor,
+                  ),
           ),
         ],
       ),

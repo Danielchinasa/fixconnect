@@ -68,10 +68,6 @@ class ArtisanReviewsSection extends StatelessWidget {
                   ),
                 ],
               ),
-              Text(
-                'See all',
-                style: AppTextStyles.bodySmallSemibold(color: primary),
-              ),
             ],
           ),
           const SizedBox(height: 6),

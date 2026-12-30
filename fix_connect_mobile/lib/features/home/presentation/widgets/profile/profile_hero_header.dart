@@ -78,7 +78,7 @@ class ProfileHeroHeader extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 20),
 
                   // Avatar — tap to enlarge
                   GestureDetector(

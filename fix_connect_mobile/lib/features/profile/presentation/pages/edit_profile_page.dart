@@ -7,9 +7,9 @@ import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/app/theme/app_theme_extension.dart';
 import 'package:fix_connect_mobile/core/constants/integer_constants.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
+import 'package:fix_connect_mobile/core/widgets/city_area_picker_sheet.dart';
 import 'package:fix_connect_mobile/core/widgets/input_primary.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/section_header.dart';
-import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:flutter/material.dart';
@@ -368,12 +368,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     padding: EdgeInsets.zero,
                   ),
                   GestureDetector(
-                    onTap: () => _showCityPicker(primary, textColor),
+                    onTap: _showCityAreaPicker,
                     child: AbsorbPointer(
                       child: InputPrimary(
                         controller: _cityCtrl,
                         focusNode: _cityFocus,
-                        label: 'City',
+                        label: 'City & Area',
                         prefixIcon: Icon(
                           Icons.location_city_outlined,
                           color: primary,
@@ -426,65 +426,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  void _showCityPicker(Color primary, Color textColor) {
-    showModalBottomSheet<void>(
-      context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppSpacing.custom24),
-        ),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Select your city',
-                style: AppTextStyles.bodyLargeBold(color: textColor),
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: ArtisanLocationHelper.supportedCities
-                      .map(
-                        (city) => ListTile(
-                          leading: Icon(
-                            Icons.location_on_outlined,
-                            color: primary,
-                          ),
-                          title: Text(
-                            city,
-                            style: AppTextStyles.bodyMediumMedium(
-                              color: textColor,
-                            ),
-                          ),
-                          trailing:
-                              _cityCtrl.text.trim().toLowerCase() ==
-                                  city.toLowerCase()
-                              ? Icon(Icons.check, color: primary)
-                              : null,
-                          contentPadding: EdgeInsets.zero,
-                          onTap: () {
-                            setState(() {
-                              _cityCtrl.text = city;
-                              _hasChanges = true;
-                            });
-                            Navigator.pop(sheetCtx);
-                          },
-                        ),
-                      )
-                      .toList(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+  Future<void> _showCityAreaPicker() async {
+    final picked = await showCityAreaPickerSheet(
+      context,
+      currentLocation: _cityCtrl.text,
+      title: 'Select Your City & Area',
+      subtitle: 'Pick your neighborhood (e.g. Lugbe, Abuja)',
     );
+    if (picked != null && mounted) {
+      setState(() {
+        _cityCtrl.text = picked.displayLabel;
+        _hasChanges = true;
+      });
+    }
   }
 }
 

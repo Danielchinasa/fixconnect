@@ -209,6 +209,9 @@ class BookingModel {
   final String artisanInitials;
   final Color artisanBadgeColor;
 
+  /// The artisan's phone number — populated on customer-side responses.
+  final String? artisanPhone;
+
   /// The customer's full name — populated only on artisan-side responses.
   final String? customerName;
 
@@ -292,6 +295,7 @@ class BookingModel {
     this.serviceDescription,
     required this.artisanInitials,
     required this.artisanBadgeColor,
+    this.artisanPhone,
     this.customerName,
     this.customerInitials,
     this.customerPhone,
@@ -414,6 +418,7 @@ class BookingModel {
       serviceDescription: serviceDescription,
       artisanInitials: artisanInitials,
       artisanBadgeColor: artisanBadgeColor,
+      artisanPhone: artisanPhone,
       customerName: customerName,
       customerInitials: customerInitials,
       customerPhone: customerPhone,
@@ -467,6 +472,15 @@ class BookingModel {
         '${firstName.isNotEmpty ? firstName[0] : ''}${lastName.isNotEmpty ? lastName[0] : ''}'
             .toUpperCase();
 
+    final artisanRaw = json['artisan'] as Map<String, dynamic>?;
+    final artisanPhone = _cleanPhone(
+      artisanUser['phone'] ??
+          artisanUser['phoneNumber'] ??
+          artisanProfile['phone'] ??
+          artisanRaw?['phone'] ??
+          json['artisanPhone'],
+    );
+
     final customerRaw = json['customer'] as Map<String, dynamic>?;
     final cFirst = (customerRaw?['firstName'] as String? ?? '').trim();
     final cLast = (customerRaw?['lastName'] as String? ?? '').trim();
@@ -474,7 +488,11 @@ class BookingModel {
     final customerInitials =
         '${cFirst.isNotEmpty ? cFirst[0] : ''}${cLast.isNotEmpty ? cLast[0] : ''}'
             .toUpperCase();
-    final customerPhone = customerRaw?['phone'] as String?;
+    final customerPhone = _cleanPhone(
+      customerRaw?['phone'] ??
+          customerRaw?['phoneNumber'] ??
+          json['customerPhone'],
+    );
 
     final bookingCategory = json['category'] as Map<String, dynamic>?;
     final artisanSpecialty = artisanProfile['specialty'] as String? ?? '';
@@ -548,6 +566,7 @@ class BookingModel {
       artisanSpecialty: artisanSpecialty,
       artisanInitials: initials.isEmpty ? 'A' : initials,
       artisanBadgeColor: badgeColors[colorIdx],
+      artisanPhone: artisanPhone,
       service: categoryName,
       serviceDescription: json['serviceDescription'] as String?,
       customerName: customerFullName.isEmpty ? null : customerFullName,
@@ -587,6 +606,12 @@ class BookingModel {
       completionNote: json['completionNote'] as String?,
       statusReason: json['statusReason'] as String?,
     );
+  }
+
+  static String? _cleanPhone(dynamic raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   static double? _parseNum(dynamic raw) {

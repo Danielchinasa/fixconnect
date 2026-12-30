@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 class ScreenUtil {
-  // Initialize screen dimensions
-  static late double width;
-  static late double height;
-  static late double shortestSide;
+  // Initialize screen dimensions (safe mobile defaults before init runs)
+  static double width = 390;
+  static double height = 844;
+  static double shortestSide = 390;
 
   static void init(BuildContext context) {
     // Get screen dimensions from MediaQuery

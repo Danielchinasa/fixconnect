@@ -4,6 +4,7 @@ import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/core/network/token_storage.dart';
 import 'package:fix_connect_mobile/core/utils/onboarding_prefs.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/dto/user_dto.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/data/services/google_auth_service.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/repositories/auth_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -43,11 +44,15 @@ class AuthUnauthenticated extends AuthState {
 /// Feature BLoCs (LoginBloc, OtpBloc …) emit their own success states.
 /// When a page receives a success, it calls [logIn] here to set the session.
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit(this._tokenStorage, [this._authRepository])
-    : super(const AuthInitial());
+  AuthCubit(
+    this._tokenStorage, [
+    this._authRepository,
+    this._googleAuthService,
+  ]) : super(const AuthInitial());
 
   final TokenStorage _tokenStorage;
   final AuthRepository? _authRepository;
+  final GoogleAuthService? _googleAuthService;
 
   /// Called once on app start to restore an existing session.
   /// Emits [AuthAuthenticated] if a stored token is found, [AuthGuest] if
@@ -109,13 +114,14 @@ class AuthCubit extends Cubit<AuthState> {
     _tokenStorage.clear();
   }
 
-  /// Calls backend logout first, then always clears local session.
+  /// Calls backend logout first, signs out of Google best-effort, then clears local session.
   Future<void> logoutRequested() async {
     try {
       await _authRepository?.logout();
     } catch (_) {
       // Ignore remote errors and force local logout to unblock the user.
     }
+    await _googleAuthService?.signOut();
     logOut();
   }
 }

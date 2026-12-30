@@ -14,4 +14,13 @@ abstract interface class ProfileRepository {
   });
 
   Future<Result<String>> uploadAvatar({required String filePath});
+
+  /// Permanently deletes the authenticated user's account and personal data.
+  /// Provide [password] for email/password accounts or [googleIdToken] for
+  /// Google-only accounts (`hasPassword == false`).
+  Future<Result<void>> deleteAccount({
+    String? password,
+    String? googleIdToken,
+    String? reason,
+  });
 }

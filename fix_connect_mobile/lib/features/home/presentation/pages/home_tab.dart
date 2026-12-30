@@ -4,6 +4,7 @@ import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
+import 'package:fix_connect_mobile/core/widgets/city_area_picker_sheet.dart';
 import 'package:fix_connect_mobile/core/widgets/guest_auth_prompt.dart';
 import 'package:fix_connect_mobile/features/bookings/data/models/booking_model.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/artisan_orders_cubit.dart';
@@ -17,7 +18,6 @@ import 'package:fix_connect_mobile/features/home/presentation/widgets/empty_sear
 import 'package:fix_connect_mobile/features/home/presentation/widgets/filter_sheet.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/home_header.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/home_search_bar.dart';
-import 'package:fix_connect_mobile/features/home/presentation/widgets/location_picker_sheet.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/section_header.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/service_category_grid.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/featured_artisans_cubit.dart';
@@ -37,8 +37,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 // and change without touching anything else.
 class HomeTab extends StatefulWidget {
   final VoidCallback? onSeeAllServices;
+  final bool hasAuthProviders;
 
-  const HomeTab({super.key, this.onSeeAllServices});
+  const HomeTab({
+    super.key,
+    this.onSeeAllServices,
+    this.hasAuthProviders = true,
+  });
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -90,10 +95,15 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
           );
       final matchesRating = a.rating >= _filter.minRating;
       final matchesVerified = !_filter.verifiedOnly || a.isVerified;
+      final matchesArea = ArtisanLocationHelper.matchesAreaFilter(
+        a,
+        _filter.area,
+      );
       return matchesQuery &&
           matchesCategory &&
           matchesRating &&
-          matchesVerified;
+          matchesVerified &&
+          matchesArea;
     }).toList();
   }
 
@@ -117,7 +127,7 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     context.read<FeaturedArtisansCubit>().load();
     context.read<ServicesCubit>().load();
     final authState = context.read<AuthCubit>().state;
-    if (authState is AuthAuthenticated) {
+    if (widget.hasAuthProviders && authState is AuthAuthenticated) {
       if (authState.user?.role == UserRole.artisan) {
         context.read<ArtisanOrdersCubit>().load();
       } else {
@@ -137,11 +147,12 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     final primary = theme.colorScheme.primary;
     final authState = context.watch<AuthCubit>().state;
     final isAuthenticated = authState is AuthAuthenticated;
+    final canReadAuthCubits = widget.hasAuthProviders && isAuthenticated;
     final isArtisan =
         isAuthenticated && authState.user?.role == UserRole.artisan;
 
     List<BookingModel> activeBookings = const [];
-    if (isAuthenticated) {
+    if (canReadAuthCubits) {
       if (isArtisan) {
         final ordersState = context.watch<ArtisanOrdersCubit>().state;
         if (ordersState is ArtisanOrdersLoaded) {
@@ -158,7 +169,7 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     final artisanState = context.watch<FeaturedArtisansCubit>().state;
     // Watch ServicesCubit so the UI rebuilds when categories load.
     context.watch<ServicesCubit>();
-    final savedAddresses = (isAuthenticated && !isArtisan)
+    final savedAddresses = (canReadAuthCubits && !isArtisan)
         ? switch (context.watch<AddressCubit>().state) {
             AddressLoaded(:final addresses) => addresses,
             _ => const <SavedAddress>[],
@@ -213,9 +224,9 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
           await Future.wait([
             context.read<FeaturedArtisansCubit>().load(),
             context.read<ServicesCubit>().load(),
-            if (isAuthenticated && isArtisan)
+            if (canReadAuthCubits && isArtisan)
               context.read<ArtisanOrdersCubit>().load(),
-            if (isAuthenticated && !isArtisan)
+            if (canReadAuthCubits && !isArtisan)
               context.read<MyBookingsCubit>().load(),
           ]);
         },
@@ -576,10 +587,18 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
   }
 
   void _showFilterSheet() {
-    final servicesState = context.read<ServicesCubit>().state;
+    final servicesCubit = context.read<ServicesCubit>();
+    final servicesState = servicesCubit.state;
     final categoryNames = servicesState is ServicesLoaded
         ? servicesState.categories.map((c) => c.name).toList()
         : <String>[];
+    final totalServicesCount = servicesState is ServicesLoaded
+        ? servicesState.effectiveTotal
+        : null;
+    final currentCity = ArtisanLocationHelper.resolveCustomerCity(
+      context,
+      overrideLocation: _selectedLocation,
+    );
 
     showModalBottomSheet<void>(
       context: context,
@@ -593,6 +612,9 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
         filter: _filter,
         primary: Theme.of(context).colorScheme.primary,
         categories: categoryNames,
+        totalServicesCount: totalServicesCount,
+        servicesCubit: servicesCubit,
+        currentCity: currentCity,
         onApply: (updated) {
           setState(() => _filter = updated);
           Navigator.pop(context);
@@ -605,28 +627,21 @@ class _HomeTabState extends State<HomeTab> with RouteAware {
     );
   }
 
-  void _showLocationPicker() {
-    final locations = ArtisanLocationHelper.buildLocationOptions();
-
-    showModalBottomSheet<void>(
-      context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppSpacing.custom24),
-        ),
-      ),
-      builder: (_) => LocationPickerSheet(
-        currentLocation: _selectedLocation,
-        locations: locations,
-        onSelect: (loc) {
-          setState(() {
-            _userPickedLocation = true;
-            _selectedLocation = loc;
-            ArtisanLocationHelper.selectedLocation = loc;
-          });
-          Navigator.pop(context);
-        },
-      ),
+  Future<void> _showLocationPicker() async {
+    final picked = await showCityAreaPickerSheet(
+      context,
+      currentLocation: _selectedLocation,
+      title: 'Select Your Area',
+      subtitle: 'See artisans in your area first (e.g. Lugbe, Abuja)',
+      allowAllLocations: true,
     );
+    if (picked != null && mounted) {
+      final loc = picked.displayLabel;
+      setState(() {
+        _userPickedLocation = true;
+        _selectedLocation = loc;
+        ArtisanLocationHelper.selectedLocation = loc;
+      });
+    }
   }
 }

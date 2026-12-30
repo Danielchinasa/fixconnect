@@ -2,6 +2,7 @@ import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
+import 'package:fix_connect_mobile/core/widgets/city_area_picker_sheet.dart';
 import 'package:fix_connect_mobile/core/widgets/confirm_sheet.dart';
 import 'package:fix_connect_mobile/core/widgets/empty_state.dart';
 import 'package:fix_connect_mobile/core/widgets/feedback_sheet.dart';
@@ -72,8 +73,18 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
 
     final labelCtrl = TextEditingController(text: editing?.label ?? '');
     final addressCtrl = TextEditingController(text: editing?.address ?? '');
-    final cityCtrl = TextEditingController(text: editing?.city ?? '');
-    final stateCtrl = TextEditingController(text: editing?.state ?? '');
+    final initialArea = editing != null
+        ? [
+            if (editing.city.trim().isNotEmpty) editing.city.trim(),
+            if (editing.state.trim().isNotEmpty &&
+                editing.state.trim().toLowerCase() !=
+                    editing.city.trim().toLowerCase())
+              editing.state.trim(),
+          ].join(', ')
+        : '';
+    final areaCtrl = TextEditingController(text: initialArea);
+    String pickedCity = editing?.city ?? '';
+    String pickedState = editing?.state ?? '';
 
     final isEdit = editing != null;
 
@@ -84,99 +95,124 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 32,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.grey700 : AppColors.grey300,
-                  borderRadius: BorderRadius.circular(2),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 32,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.grey700 : AppColors.grey300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              isEdit ? 'Edit Address' : 'Add New Address',
-              style: AppTextStyles.header4Bold(color: textColor),
-            ),
-            const SizedBox(height: 20),
-            FormTextField(
-              controller: labelCtrl,
-              label: 'Label (e.g. Home, Office)',
-              icon: Icons.label_outline_rounded,
-            ),
-            const SizedBox(height: 12),
-            FormTextField(
-              controller: addressCtrl,
-              label: 'Street Address',
-              icon: Icons.edit_road_outlined,
-            ),
-            const SizedBox(height: 12),
-            FormTextField(
-              controller: cityCtrl,
-              label: 'City',
-              icon: Icons.location_city_outlined,
-            ),
-            const SizedBox(height: 12),
-            FormTextField(
-              controller: stateCtrl,
-              label: 'State',
-              icon: Icons.map_outlined,
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  if (labelCtrl.text.trim().isEmpty ||
-                      addressCtrl.text.trim().isEmpty)
-                    return;
-                  Navigator.pop(ctx);
-                  if (isEdit) {
-                    context.read<AddressCubit>().update(
-                      editing.id,
-                      label: labelCtrl.text.trim(),
-                      address: addressCtrl.text.trim(),
-                      city: cityCtrl.text.trim(),
-                      province: stateCtrl.text.trim(),
-                    );
-                  } else {
-                    context.read<AddressCubit>().create(
-                      label: labelCtrl.text.trim(),
-                      address: addressCtrl.text.trim(),
-                      city: cityCtrl.text.trim(),
-                      province: stateCtrl.text.trim(),
-                    );
+              const SizedBox(height: 20),
+              Text(
+                isEdit ? 'Edit Address' : 'Add New Address',
+                style: AppTextStyles.header4Bold(color: textColor),
+              ),
+              const SizedBox(height: 20),
+              FormTextField(
+                controller: labelCtrl,
+                label: 'Label (e.g. Home, Office)',
+                icon: Icons.label_outline_rounded,
+              ),
+              const SizedBox(height: 12),
+              GestureDetector(
+                onTap: () async {
+                  final picked = await showCityAreaPickerSheet(
+                    ctx,
+                    currentLocation: areaCtrl.text,
+                    title: 'Select City Area',
+                    subtitle: 'Pick the neighborhood for this address',
+                  );
+                  if (picked != null) {
+                    setSheetState(() {
+                      areaCtrl.text = picked.displayLabel;
+                      pickedCity = picked.area;
+                      pickedState = picked.city.isNotEmpty
+                          ? picked.city
+                          : picked.area;
+                    });
                   }
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primary,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Text(
-                  isEdit ? 'Save Changes' : 'Save Address',
-                  style: AppTextStyles.bodyMediumBold(
-                    color: isDark ? AppColors.grey900 : Colors.white,
+                child: AbsorbPointer(
+                  child: FormTextField(
+                    controller: areaCtrl,
+                    label: 'City & Area (e.g. Lugbe, Abuja)',
+                    icon: Icons.location_city_outlined,
                   ),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              FormTextField(
+                controller: addressCtrl,
+                label: 'Street Address / Landmark',
+                icon: Icons.edit_road_outlined,
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    if (labelCtrl.text.trim().isEmpty ||
+                        addressCtrl.text.trim().isEmpty ||
+                        areaCtrl.text.trim().isEmpty) {
+                      return;
+                    }
+                    Navigator.pop(ctx);
+                    final cityVal = pickedCity.trim().isNotEmpty
+                        ? pickedCity.trim()
+                        : areaCtrl.text.trim();
+                    final stateVal = pickedState.trim().isNotEmpty
+                        ? pickedState.trim()
+                        : cityVal;
+                    if (isEdit) {
+                      context.read<AddressCubit>().update(
+                        editing.id,
+                        label: labelCtrl.text.trim(),
+                        address: addressCtrl.text.trim(),
+                        city: cityVal,
+                        province: stateVal,
+                      );
+                    } else {
+                      context.read<AddressCubit>().create(
+                        label: labelCtrl.text.trim(),
+                        address: addressCtrl.text.trim(),
+                        city: cityVal,
+                        province: stateVal,
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primary,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    isEdit ? 'Save Changes' : 'Save Address',
+                    style: AppTextStyles.bodyMediumBold(
+                      color: isDark ? AppColors.grey900 : Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

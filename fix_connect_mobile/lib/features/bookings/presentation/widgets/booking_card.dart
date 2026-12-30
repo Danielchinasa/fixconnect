@@ -130,6 +130,17 @@ class BookingCard extends StatelessWidget {
                             iconColor: textColor.withValues(alpha: 0.5),
                           ),
                         ],
+                        if (!status.isTerminal &&
+                            booking.artisanPhone != null &&
+                            booking.artisanPhone!.isNotEmpty) ...[
+                          SizedBox(height: AppSpacing.custom4),
+                          _DetailRow(
+                            icon: Icons.phone_outlined,
+                            label: booking.artisanPhone!,
+                            textColor: textColor,
+                            iconColor: textColor.withValues(alpha: 0.5),
+                          ),
+                        ],
                       ],
                     ),
                   ),

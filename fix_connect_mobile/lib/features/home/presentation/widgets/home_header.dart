@@ -59,9 +59,15 @@ class HomeHeader extends StatelessWidget {
                           size: AppSpacing.custom16,
                         ),
                         AppGaps.w8,
-                        Text(
-                          location,
-                          style: AppTextStyles.bodyMediumBold(color: textColor),
+                        Flexible(
+                          child: Text(
+                            location,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyMediumBold(
+                              color: textColor,
+                            ),
+                          ),
                         ),
                         Icon(
                           Icons.keyboard_arrow_down,

@@ -2,6 +2,7 @@ import 'package:fix_connect_mobile/core/errors/exceptions.dart';
 import 'package:fix_connect_mobile/core/errors/failures.dart';
 import 'package:fix_connect_mobile/core/errors/result.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/datasources/auth_remote_datasource.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/google_auth_result.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/repositories/auth_repository.dart';
 
@@ -36,6 +37,14 @@ class AuthRepositoryImpl implements AuthRepository {
     required String password,
   }) => _safeCall(
     () => _remoteDataSource.login(email: email, password: password),
+  );
+
+  @override
+  Future<Result<GoogleAuthResult>> signInWithGoogle({
+    required String idToken,
+    required String role,
+  }) => _safeCall(
+    () => _remoteDataSource.signInWithGoogle(idToken: idToken, role: role),
   );
 
   @override

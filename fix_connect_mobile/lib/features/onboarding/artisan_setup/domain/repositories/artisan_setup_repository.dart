@@ -6,7 +6,6 @@ abstract interface class ArtisanSetupRepository {
     required String specialty,
     required String bio,
     required String location,
-    required int startingPrice,
     required String responseTime,
     required Map<String, String?> weeklySchedule,
   });

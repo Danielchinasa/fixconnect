@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:fix_connect_mobile/app/router/route_names.dart';
 import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_gaps.dart';
 import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
+import 'package:fix_connect_mobile/core/errors/result.dart';
 import 'package:fix_connect_mobile/features/home/data/models/service_category_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/services_cubit.dart';
 import 'package:fix_connect_mobile/core/widgets/network_svg_icon.dart';
@@ -20,8 +23,20 @@ class ServicesAllPage extends StatefulWidget {
 class _ServicesAllPageState extends State<ServicesAllPage>
     with SingleTickerProviderStateMixin {
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   String _searchQuery = '';
+  Timer? _searchDebounce;
+  int _searchSeq = 0;
+  List<ServiceCategoryModel> _searchItems = const [];
+  int _searchPage = 1;
+  int _searchTotal = 0;
+  bool _searchHasNextPage = false;
+  bool _isSearchingRemote = false;
+  bool _isLoadingMoreSearch = false;
+  String? _searchError;
   late AnimationController _animController;
+
+  bool get _isSearching => _searchQuery.trim().isNotEmpty;
 
   @override
   void initState() {
@@ -30,19 +45,129 @@ class _ServicesAllPageState extends State<ServicesAllPage>
       vsync: this,
       duration: const Duration(milliseconds: 600),
     )..forward();
+    _scrollController.addListener(_onScroll);
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     _animController.dispose();
     super.dispose();
   }
 
-  List<ServiceCategoryModel> _filter(List<ServiceCategoryModel> all) {
-    if (_searchQuery.isEmpty) return all;
-    final q = _searchQuery.toLowerCase();
-    return all.where((c) => c.name.toLowerCase().contains(q)).toList();
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.maxScrollExtent <= 0) return;
+    if (pos.pixels >= pos.maxScrollExtent - 280) {
+      if (_isSearching) {
+        _loadMoreSearch();
+      } else {
+        context.read<ServicesCubit>().loadMore();
+      }
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      _searchSeq++;
+      setState(() {
+        _searchQuery = '';
+        _searchItems = const [];
+        _searchPage = 1;
+        _searchTotal = 0;
+        _searchHasNextPage = false;
+        _isSearchingRemote = false;
+        _isLoadingMoreSearch = false;
+        _searchError = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _searchQuery = value;
+      _isSearchingRemote = true;
+      _searchError = null;
+    });
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 300),
+      () => _runRemoteSearch(trimmed),
+    );
+  }
+
+  Future<void> _runRemoteSearch(String query) async {
+    final seq = ++_searchSeq;
+    final result = await context.read<ServicesCubit>().fetchPage(
+      page: 1,
+      limit: ServicesCubit.defaultPageSize,
+      search: query,
+    );
+    if (!mounted || seq != _searchSeq) return;
+    switch (result) {
+      case Ok(:final value):
+        setState(() {
+          _searchItems = value.items;
+          _searchPage = value.page;
+          _searchTotal = value.total;
+          _searchHasNextPage = value.hasNextPage;
+          _isSearchingRemote = false;
+          _isLoadingMoreSearch = false;
+          _searchError = null;
+        });
+      case Err(:final failure):
+        setState(() {
+          _isSearchingRemote = false;
+          _isLoadingMoreSearch = false;
+          _searchError = failure.message;
+        });
+    }
+  }
+
+  Future<void> _loadMoreSearch() async {
+    if (_isLoadingMoreSearch ||
+        _isSearchingRemote ||
+        !_searchHasNextPage ||
+        !_isSearching) {
+      return;
+    }
+    final seq = _searchSeq;
+    final query = _searchQuery.trim();
+    setState(() {
+      _isLoadingMoreSearch = true;
+      _searchError = null;
+    });
+    final result = await context.read<ServicesCubit>().fetchPage(
+      page: _searchPage + 1,
+      limit: ServicesCubit.defaultPageSize,
+      search: query,
+    );
+    if (!mounted || seq != _searchSeq) return;
+    switch (result) {
+      case Ok(:final value):
+        final seen = <String>{for (final c in _searchItems) c.id};
+        setState(() {
+          _searchItems = [
+            ..._searchItems,
+            for (final c in value.items)
+              if (seen.add(c.id)) c,
+          ];
+          _searchPage = value.page;
+          _searchTotal = value.total;
+          _searchHasNextPage = value.hasNextPage;
+          _isLoadingMoreSearch = false;
+          _searchError = null;
+        });
+      case Err(:final failure):
+        setState(() {
+          _isLoadingMoreSearch = false;
+          _searchError = failure.message;
+        });
+    }
   }
 
   @override
@@ -60,188 +185,374 @@ class _ServicesAllPageState extends State<ServicesAllPage>
         final categories = state is ServicesLoaded
             ? state.categories
             : <ServiceCategoryModel>[];
-        final displayed = _filter(categories);
+        final totalCount = state is ServicesLoaded
+            ? state.effectiveTotal
+            : categories.length;
+        final displayed = _isSearching ? _searchItems : categories;
+        final resultTotal = _isSearching
+            ? (_searchTotal > 0 ? _searchTotal : displayed.length)
+            : totalCount;
+        final hasNextPage = _isSearching
+            ? _searchHasNextPage
+            : (state is ServicesLoaded && state.hasNextPage);
+        final isLoadingMore = _isSearching
+            ? _isLoadingMoreSearch
+            : (state is ServicesLoaded && state.isLoadingMore);
+        final loadMoreError = _isSearching
+            ? (_searchItems.isNotEmpty ? _searchError : null)
+            : (state is ServicesLoaded ? state.loadMoreError : null);
 
         return Scaffold(
           backgroundColor: theme.scaffoldBackgroundColor,
           body: RefreshIndicator(
             color: primary,
-            onRefresh: () => context.read<ServicesCubit>().load(),
+            onRefresh: () => _isSearching
+                ? _runRemoteSearch(_searchQuery.trim())
+                : context.read<ServicesCubit>().load(),
             child: CustomScrollView(
+              controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
               slivers: [
-              // ── Gradient App Bar ────────────────────────────────────────
-              SliverAppBar(
-                pinned: true,
-                expandedHeight: 170,
-                backgroundColor: theme.scaffoldBackgroundColor,
-                elevation: 0,
-                scrolledUnderElevation: 0,
-                automaticallyImplyLeading: false,
-                flexibleSpace: FlexibleSpaceBar(
-                  collapseMode: CollapseMode.parallax,
-                  background: _HeaderBackground(
-                    isDark: isDark,
-                    primary: primary,
+                // ── Gradient App Bar ────────────────────────────────────────
+                SliverAppBar(
+                  pinned: true,
+                  expandedHeight: 170,
+                  backgroundColor: theme.scaffoldBackgroundColor,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  automaticallyImplyLeading: false,
+                  flexibleSpace: FlexibleSpaceBar(
+                    collapseMode: CollapseMode.parallax,
+                    background: _HeaderBackground(
+                      isDark: isDark,
+                      primary: primary,
+                      textColor: textColor,
+                      totalCount: totalCount,
+                    ),
+                  ),
+                  title: _CollapsedTitle(textColor: textColor),
+                ),
+
+                // ── Sticky Search Bar ───────────────────────────────────────
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _StickySearchBarDelegate(
+                    controller: _searchController,
+                    searchQuery: _searchQuery,
+                    bgColor: theme.scaffoldBackgroundColor,
+                    surfaceColor: surfaceColor,
                     textColor: textColor,
-                    totalCount: categories.length,
+                    primary: primary,
+                    onChanged: _onSearchChanged,
+                    onClear: () {
+                      _searchController.clear();
+                      _onSearchChanged('');
+                    },
                   ),
                 ),
-                title: _CollapsedTitle(textColor: textColor),
-              ),
 
-              // ── Search Bar ──────────────────────────────────────────────
-              SliverToBoxAdapter(
-                child: _SearchBar(
-                  controller: _searchController,
-                  searchQuery: _searchQuery,
-                  surfaceColor: surfaceColor,
-                  textColor: textColor,
-                  primary: primary,
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                  onClear: () {
-                    _searchController.clear();
-                    setState(() => _searchQuery = '');
-                  },
-                ),
-              ),
+                SliverToBoxAdapter(child: AppGaps.h8),
 
-              SliverToBoxAdapter(child: AppGaps.h16),
-
-              // ── Loading / Error ─────────────────────────────────────────
-              if (state is ServicesLoading || state is ServicesInitial)
-                const SliverFillRemaining(
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (state is ServicesError)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Container(
-                      margin: EdgeInsets.symmetric(
-                        horizontal: AppSpacing.custom24,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 28,
-                      ),
-                      decoration: BoxDecoration(
-                        color: surfaceColor,
-                        borderRadius: BorderRadius.circular(AppSpacing.custom20),
-                        border: Border.all(
-                          color: textColor.withValues(alpha: 0.08),
+                // ── Loading / Error ─────────────────────────────────────────
+                if (!_isSearching &&
+                    (state is ServicesLoading || state is ServicesInitial))
+                  const SliverFillRemaining(
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (!_isSearching && state is ServicesError)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Container(
+                        margin: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.custom24,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 28,
+                        ),
+                        decoration: BoxDecoration(
+                          color: surfaceColor,
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.custom20,
+                          ),
+                          border: Border.all(
+                            color: textColor.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: primary.withValues(alpha: 0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.wifi_off_rounded,
+                                color: primary,
+                                size: 28,
+                              ),
+                            ),
+                            AppGaps.h16,
+                            Text(
+                              'Unable to load services',
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.bodyLargeBold(
+                                color: textColor,
+                              ),
+                            ),
+                            AppGaps.h8,
+                            Text(
+                              'Please check your internet connection and try again.',
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.bodySmallRegular(
+                                color: textColor.withValues(alpha: 0.65),
+                              ),
+                            ),
+                            AppGaps.h16,
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  context.read<ServicesCubit>().load(),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 22,
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Try Again'),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                    ),
+                  )
+                else if (_isSearching &&
+                    _isSearchingRemote &&
+                    _searchItems.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_isSearching &&
+                    _searchError != null &&
+                    _searchItems.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.custom24,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 40,
+                              color: textColor.withValues(alpha: 0.4),
+                            ),
+                            AppGaps.h8,
+                            Text(
+                              'Could not search services',
+                              style: AppTextStyles.bodyMediumBold(
+                                color: textColor,
+                              ),
+                            ),
+                            AppGaps.h8,
+                            TextButton.icon(
+                              onPressed: () =>
+                                  _runRemoteSearch(_searchQuery.trim()),
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Try Again'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else if (displayed.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.custom24,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 44,
+                              color: textColor.withValues(alpha: 0.35),
+                            ),
+                            AppGaps.h8,
+                            Text(
+                              _isSearching
+                                  ? 'No services match "${_searchQuery.trim()}"'
+                                  : 'No services available',
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.bodyMediumMedium(
+                                color: textColor.withValues(alpha: 0.65),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else ...[
+                  // ── Results count ─────────────────────────────────────────
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppSpacing.custom16,
+                      ),
+                      child: Row(
                         children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: primary.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.wifi_off_rounded,
-                              color: primary,
-                              size: 28,
-                            ),
-                          ),
-                          AppGaps.h16,
-                          Text(
-                            'Unable to load services',
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.bodyLargeBold(
-                              color: textColor,
-                            ),
-                          ),
-                          AppGaps.h8,
-                          Text(
-                            'Please check your internet connection and try again.',
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.bodySmallRegular(
-                              color: textColor.withValues(alpha: 0.65),
-                            ),
-                          ),
-                          AppGaps.h16,
-                          FilledButton.icon(
-                            onPressed: () =>
-                                context.read<ServicesCubit>().load(),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: primary,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 22,
-                                vertical: 12,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                          Expanded(
+                            child: Text(
+                              '$resultTotal service${resultTotal == 1 ? '' : 's'} found',
+                              style: AppTextStyles.bodySmallMedium(
+                                color: textColor.withOpacity(0.5),
                               ),
                             ),
-                            icon: const Icon(Icons.refresh_rounded, size: 18),
-                            label: const Text('Try Again'),
                           ),
+                          if (_isSearching && _isSearchingRemote)
+                            SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: primary,
+                              ),
+                            ),
                         ],
                       ),
                     ),
                   ),
-                )
-              else ...[
-                // ── Results count ─────────────────────────────────────────
-                SliverToBoxAdapter(
-                  child: Padding(
+                  SliverToBoxAdapter(child: AppGaps.h10),
+
+                  // ── Services Grid ─────────────────────────────────────────
+                  SliverPadding(
                     padding: EdgeInsets.symmetric(
                       horizontal: AppSpacing.custom16,
                     ),
-                    child: Text(
-                      '${displayed.length} service${displayed.length == 1 ? '' : 's'} found',
-                      style: AppTextStyles.bodySmallMedium(
-                        color: textColor.withOpacity(0.5),
-                      ),
+                    sliver: SliverGrid(
+                      delegate: SliverChildBuilderDelegate((context, i) {
+                        final cat = displayed[i];
+                        return _AnimatedServiceCard(
+                          category: cat,
+                          index: i,
+                          animController: _animController,
+                          onTap: () => Navigator.of(context).pushNamed(
+                            AppRoutes.categoryArtisans,
+                            arguments: cat,
+                          ),
+                        );
+                      }, childCount: displayed.length),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 14,
+                            crossAxisSpacing: 14,
+                            mainAxisExtent: 214,
+                          ),
                     ),
                   ),
-                ),
-                SliverToBoxAdapter(child: AppGaps.h10),
 
-                // ── Services Grid ─────────────────────────────────────────
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.custom16,
-                  ),
-                  sliver: SliverGrid(
-                    delegate: SliverChildBuilderDelegate((context, i) {
-                      final cat = displayed[i];
-                      return _AnimatedServiceCard(
-                        category: cat,
-                        index: i,
-                        animController: _animController,
-                        onTap: () => Navigator.of(
-                          context,
-                        ).pushNamed(AppRoutes.categoryArtisans, arguments: cat),
-                      );
-                    }, childCount: displayed.length),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          mainAxisExtent: 214,
+                  // ── Pagination Footer ─────────────────────────────────────
+                  if (isLoadingMore || loadMoreError != null || hasNextPage)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+                        child: Center(
+                          child: isLoadingMore
+                              ? SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: primary,
+                                  ),
+                                )
+                              : loadMoreError != null
+                              ? Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Could not load more services',
+                                      style: AppTextStyles.bodySmallRegular(
+                                        color: textColor.withValues(
+                                          alpha: 0.65,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    TextButton.icon(
+                                      onPressed: _isSearching
+                                          ? _loadMoreSearch
+                                          : () => context
+                                                .read<ServicesCubit>()
+                                                .loadMore(),
+                                      icon: const Icon(
+                                        Icons.refresh_rounded,
+                                        size: 16,
+                                      ),
+                                      label: const Text('Retry'),
+                                    ),
+                                  ],
+                                )
+                              : OutlinedButton.icon(
+                                  onPressed: _isSearching
+                                      ? _loadMoreSearch
+                                      : () => context
+                                            .read<ServicesCubit>()
+                                            .loadMore(),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: primary,
+                                    side: BorderSide(
+                                      color: primary.withValues(alpha: 0.35),
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 18,
+                                      vertical: 10,
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.expand_more_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Load more services'),
+                                ),
                         ),
+                      ),
+                    ),
+
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: MediaQuery.of(context).padding.bottom + 40,
+                    ),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: MediaQuery.of(context).padding.bottom + 40,
-                  ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      );
+        );
       },
     );
   }
@@ -375,8 +686,82 @@ class _CollapsedTitle extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Search Bar
+// Sticky Search Bar
 // ─────────────────────────────────────────────────────────────────────────────
+
+class _StickySearchBarDelegate extends SliverPersistentHeaderDelegate {
+  final TextEditingController controller;
+  final String searchQuery;
+  final Color bgColor;
+  final Color surfaceColor;
+  final Color textColor;
+  final Color primary;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  const _StickySearchBarDelegate({
+    required this.controller,
+    required this.searchQuery,
+    required this.bgColor,
+    required this.surfaceColor,
+    required this.textColor,
+    required this.primary,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  static const double _height = 72.0;
+
+  @override
+  double get minExtent => _height;
+
+  @override
+  double get maxExtent => _height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final isPinned = shrinkOffset > 0 || overlapsContent;
+    return Container(
+      height: _height,
+      decoration: BoxDecoration(
+        color: bgColor,
+        boxShadow: isPinned
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
+      ),
+      alignment: Alignment.center,
+      child: _SearchBar(
+        controller: controller,
+        searchQuery: searchQuery,
+        surfaceColor: surfaceColor,
+        textColor: textColor,
+        primary: primary,
+        onChanged: onChanged,
+        onClear: onClear,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _StickySearchBarDelegate oldDelegate) {
+    return oldDelegate.searchQuery != searchQuery ||
+        oldDelegate.bgColor != bgColor ||
+        oldDelegate.surfaceColor != surfaceColor ||
+        oldDelegate.textColor != textColor ||
+        oldDelegate.primary != primary ||
+        oldDelegate.controller != controller;
+  }
+}
 
 class _SearchBar extends StatelessWidget {
   final TextEditingController controller;
@@ -400,11 +785,9 @@ class _SearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.custom16,
-        AppSpacing.custom16,
-        AppSpacing.custom16,
-        AppSpacing.custom10,
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.custom16,
+        vertical: AppSpacing.custom10,
       ),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -413,13 +796,13 @@ class _SearchBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppSpacing.custom16),
           border: Border.all(
             color: searchQuery.isNotEmpty
-                ? primary.withOpacity(0.5)
+                ? primary.withValues(alpha: 0.5)
                 : Colors.transparent,
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -432,7 +815,7 @@ class _SearchBar extends StatelessWidget {
           decoration: InputDecoration(
             hintText: 'Search services...',
             hintStyle: AppTextStyles.bodyMediumRegular(
-              color: textColor.withOpacity(0.38),
+              color: textColor.withValues(alpha: 0.38),
             ),
             prefixIcon: Icon(Icons.search_rounded, color: primary, size: 22),
             suffixIcon: searchQuery.isNotEmpty
@@ -440,7 +823,7 @@ class _SearchBar extends StatelessWidget {
                     onTap: onClear,
                     child: Icon(
                       Icons.cancel_rounded,
-                      color: textColor.withOpacity(0.4),
+                      color: textColor.withValues(alpha: 0.4),
                       size: 20,
                     ),
                   )

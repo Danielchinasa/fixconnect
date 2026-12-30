@@ -1,4 +1,5 @@
 import 'package:fix_connect_mobile/core/errors/result.dart';
+import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/onboarding/artisan_setup/domain/repositories/artisan_setup_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -44,7 +45,6 @@ class ArtisanSetupCubit extends Cubit<ArtisanSetupState> {
     required String specialty,
     required String bio,
     required String location,
-    required int startingPrice,
     required String responseTime,
     required Map<String, String?> weeklySchedule,
   }) async {
@@ -53,7 +53,6 @@ class ArtisanSetupCubit extends Cubit<ArtisanSetupState> {
       specialty: specialty,
       bio: bio,
       location: location,
-      startingPrice: startingPrice,
       responseTime: responseTime,
       weeklySchedule: weeklySchedule,
     );
@@ -66,8 +65,21 @@ class ArtisanSetupCubit extends Cubit<ArtisanSetupState> {
   }
 
   Future<void> setCategories(List<String> categoryIds) async {
+    final uniqueIds = categoryIds.toSet().toList();
+    if (uniqueIds.isEmpty) {
+      emit(const ArtisanSetupError('Please select at least one service'));
+      return;
+    }
+    if (uniqueIds.length > ArtisanModel.maxCategories) {
+      emit(
+        const ArtisanSetupError(
+          'You can select up to ${ArtisanModel.maxCategories} services',
+        ),
+      );
+      return;
+    }
     emit(const ArtisanSetupLoading());
-    final result = await _repository.setCategories(categoryIds);
+    final result = await _repository.setCategories(uniqueIds);
     switch (result) {
       case Ok():
         emit(const ArtisanSetupComplete());
