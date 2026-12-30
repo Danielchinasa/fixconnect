@@ -1,11 +1,10 @@
 import 'package:fix_connect_mobile/app/theme/app_colors.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
+import 'package:fix_connect_mobile/core/widgets/city_area_picker_sheet.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/my_artisan_profile_cubit.dart';
-import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class EditArtisanProfileSheet extends StatefulWidget {
@@ -22,7 +21,6 @@ class _EditArtisanProfileSheetState extends State<EditArtisanProfileSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _bioCtrl;
   late final TextEditingController _specialtyCtrl;
-  late final TextEditingController _priceCtrl;
   late final TextEditingController _locationCtrl;
   late final TextEditingController _responseTimeCtrl;
 
@@ -31,13 +29,6 @@ class _EditArtisanProfileSheetState extends State<EditArtisanProfileSheet> {
     super.initState();
     _bioCtrl = TextEditingController(text: widget.artisan.bio);
     _specialtyCtrl = TextEditingController(text: widget.artisan.specialty);
-    // Starting price is stored as a formatted string like "₦5,000"; send raw
-    // number to API — strip non-digits.
-    final rawPrice = widget.artisan.startingPrice.replaceAll(
-      RegExp(r'[^0-9]'),
-      '',
-    );
-    _priceCtrl = TextEditingController(text: rawPrice);
     _locationCtrl = TextEditingController(text: widget.artisan.location);
     _responseTimeCtrl = TextEditingController(
       text: widget.artisan.responseTime,
@@ -49,7 +40,6 @@ class _EditArtisanProfileSheetState extends State<EditArtisanProfileSheet> {
     for (final c in [
       _bioCtrl,
       _specialtyCtrl,
-      _priceCtrl,
       _locationCtrl,
       _responseTimeCtrl,
     ]) {
@@ -58,72 +48,26 @@ class _EditArtisanProfileSheetState extends State<EditArtisanProfileSheet> {
     super.dispose();
   }
 
-  void _showCityPicker(Color primary, Color textColor) {
-    showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Select your city',
-                style: AppTextStyles.bodyLargeBold(color: textColor),
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: ArtisanLocationHelper.supportedCities
-                      .map(
-                        (city) => ListTile(
-                          leading: Icon(
-                            Icons.location_on_outlined,
-                            color: primary,
-                          ),
-                          title: Text(
-                            city,
-                            style: AppTextStyles.bodyMediumMedium(
-                              color: textColor,
-                            ),
-                          ),
-                          trailing:
-                              _locationCtrl.text.trim().toLowerCase() ==
-                                  city.toLowerCase()
-                              ? Icon(Icons.check, color: primary)
-                              : null,
-                          contentPadding: EdgeInsets.zero,
-                          onTap: () {
-                            setState(() => _locationCtrl.text = city);
-                            Navigator.pop(sheetCtx);
-                          },
-                        ),
-                      )
-                      .toList(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+  Future<void> _showCityAreaPicker() async {
+    final picked = await showCityAreaPickerSheet(
+      context,
+      currentLocation: _locationCtrl.text,
+      title: 'Select Your City & Area',
+      subtitle: 'Pick the neighborhood where you work (e.g. Lugbe, Abuja)',
     );
+    if (picked != null && mounted) {
+      setState(() => _locationCtrl.text = picked.displayLabel);
+    }
   }
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
 
-    final price = int.tryParse(_priceCtrl.text.trim());
     context.read<MyArtisanProfileCubit>().updateProfile({
       if (_bioCtrl.text.trim().isNotEmpty) 'bio': _bioCtrl.text.trim(),
       if (_specialtyCtrl.text.trim().isNotEmpty)
         'specialty': _specialtyCtrl.text.trim(),
-      if (price != null) 'startingPrice': price,
       if (_locationCtrl.text.trim().isNotEmpty)
         'location': _locationCtrl.text.trim(),
       if (_responseTimeCtrl.text.trim().isNotEmpty)
@@ -234,29 +178,16 @@ class _EditArtisanProfileSheetState extends State<EditArtisanProfileSheet> {
                             (v == null || v.trim().isEmpty) ? 'Required' : null,
                       ),
                       const SizedBox(height: 16),
-                      _Field(
-                        label: 'Starting Price (₦)',
-                        controller: _priceCtrl,
-                        textColor: textColor,
-                        surfaceColor: surfaceColor,
-                        isDark: isDark,
-                        hint: 'e.g. 5000',
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                      ),
-                      const SizedBox(height: 16),
                       GestureDetector(
-                        onTap: () => _showCityPicker(primary, textColor),
+                        onTap: _showCityAreaPicker,
                         child: AbsorbPointer(
                           child: _Field(
-                            label: 'City / Location',
+                            label: 'City & Area',
                             controller: _locationCtrl,
                             textColor: textColor,
                             surfaceColor: surfaceColor,
                             isDark: isDark,
-                            hint: 'Select your city',
+                            hint: 'Select your city & area (e.g. Lugbe, Abuja)',
                           ),
                         ),
                       ),
@@ -316,8 +247,6 @@ class _Field extends StatelessWidget {
   final bool isDark;
   final String? hint;
   final int maxLines;
-  final TextInputType? keyboardType;
-  final List<TextInputFormatter>? inputFormatters;
   final String? Function(String?)? validator;
 
   const _Field({
@@ -328,8 +257,6 @@ class _Field extends StatelessWidget {
     required this.isDark,
     this.hint,
     this.maxLines = 1,
-    this.keyboardType,
-    this.inputFormatters,
     this.validator,
   });
 
@@ -352,8 +279,6 @@ class _Field extends StatelessWidget {
         TextFormField(
           controller: controller,
           maxLines: maxLines,
-          keyboardType: keyboardType,
-          inputFormatters: inputFormatters,
           validator: validator,
           style: AppTextStyles.bodyMediumRegular(color: textColor),
           decoration: InputDecoration(

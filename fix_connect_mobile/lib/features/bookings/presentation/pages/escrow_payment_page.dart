@@ -483,6 +483,31 @@ class _ArtisanCard extends StatelessWidget {
                     color: textColor.withValues(alpha: 0.45),
                   ),
                 ),
+                if (booking.artisanPhone != null &&
+                    booking.artisanPhone!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.phone_outlined,
+                        size: 13,
+                        color: textColor.withValues(alpha: 0.55),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          booking.artisanPhone!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodySmallMedium(
+                            color: textColor.withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

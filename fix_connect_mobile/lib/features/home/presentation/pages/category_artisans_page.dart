@@ -4,6 +4,7 @@ import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
+import 'package:fix_connect_mobile/core/widgets/city_area_picker_sheet.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/data/models/service_category_model.dart';
 import 'package:fix_connect_mobile/features/home/presentation/cubit/category_artisans_cubit.dart';
@@ -38,7 +39,26 @@ class _CategoryArtisansView extends StatefulWidget {
 class _CategoryArtisansViewState extends State<_CategoryArtisansView> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  String? _selectedArea;
   bool _showAllLocations = false;
+
+  Future<void> _pickAreaFilter() async {
+    final currentCity = ArtisanLocationHelper.resolveCustomerCity(context);
+    final picked = await showCityAreaPickerSheet(
+      context,
+      currentLocation: _selectedArea != null && currentCity != null
+          ? '$_selectedArea, $currentCity'
+          : _selectedArea,
+      lockedCity: currentCity,
+      allowOther: true,
+      title: currentCity != null
+          ? 'Filter by Area in $currentCity'
+          : 'Filter by Area',
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedArea = picked.area);
+    }
+  }
 
   @override
   void dispose() {
@@ -47,12 +67,18 @@ class _CategoryArtisansViewState extends State<_CategoryArtisansView> {
   }
 
   List<ArtisanModel> _filter(List<ArtisanModel> all) {
-    if (_searchQuery.isEmpty) return all;
-    final q = _searchQuery.toLowerCase();
     return all.where((a) {
+      final matchesArea = ArtisanLocationHelper.matchesAreaFilter(
+        a,
+        _selectedArea,
+      );
+      if (!matchesArea) return false;
+      if (_searchQuery.isEmpty) return true;
+      final q = _searchQuery.toLowerCase();
       return a.name.toLowerCase().contains(q) ||
           a.specialty.toLowerCase().contains(q) ||
-          a.location.toLowerCase().contains(q);
+          a.location.toLowerCase().contains(q) ||
+          a.categories.any((c) => c.name.toLowerCase().contains(q));
     }).toList();
   }
 
@@ -181,11 +207,69 @@ class _CategoryArtisansViewState extends State<_CategoryArtisansView> {
                         AppSpacing.custom16,
                         AppSpacing.custom8,
                       ),
-                      child: Text(
-                        '${artisans.length} artisan${artisans.length == 1 ? '' : 's'}',
-                        style: AppTextStyles.bodySmallRegular(
-                          color: textColor.withOpacity(0.55),
-                        ),
+                      child: Row(
+                        children: [
+                          Text(
+                            '${artisans.length} artisan${artisans.length == 1 ? '' : 's'}',
+                            style: AppTextStyles.bodySmallRegular(
+                              color: textColor.withValues(alpha: 0.55),
+                            ),
+                          ),
+                          const Spacer(),
+                          GestureDetector(
+                            onTap: _selectedArea != null
+                                ? () => setState(() => _selectedArea = null)
+                                : _pickAreaFilter,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _selectedArea != null
+                                    ? primary.withValues(alpha: 0.12)
+                                    : surfaceColor,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: _selectedArea != null
+                                      ? primary
+                                      : textColor.withValues(alpha: 0.14),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.location_on_outlined,
+                                    size: 14,
+                                    color: _selectedArea != null
+                                        ? primary
+                                        : textColor.withValues(alpha: 0.55),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _selectedArea ?? 'Filter by area',
+                                    style: AppTextStyles.bodySmallSemibold(
+                                      color: _selectedArea != null
+                                          ? primary
+                                          : textColor,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    _selectedArea != null
+                                        ? Icons.close_rounded
+                                        : Icons.keyboard_arrow_down_rounded,
+                                    size: 14,
+                                    color: _selectedArea != null
+                                        ? primary
+                                        : textColor.withValues(alpha: 0.55),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -346,9 +430,9 @@ class _ArtisanListTile extends StatelessWidget {
         ? Colors.white.withOpacity(0.07)
         : Colors.black.withOpacity(0.06);
 
-    final categoryName = artisan.categories.isNotEmpty
-        ? artisan.categories.first.name
-        : artisan.specialty;
+    final categoryLabels = artisan.categories.isNotEmpty
+        ? artisan.categories.map((c) => c.name).toList()
+        : [if (artisan.specialty.isNotEmpty) artisan.specialty];
 
     return GestureDetector(
       onTap: onTap,
@@ -475,22 +559,33 @@ class _ArtisanListTile extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 5),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
+                  if (categoryLabels.isNotEmpty)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: categoryLabels
+                          .map(
+                            (label) => Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: primary.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                label,
+                                style: AppTextStyles.bodySmallMedium(
+                                  color: primary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
                     ),
-                    decoration: BoxDecoration(
-                      color: primary.withOpacity(0.10),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      categoryName,
-                      style: AppTextStyles.bodySmallMedium(color: primary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
                   const SizedBox(height: 7),
                   Row(
                     children: [

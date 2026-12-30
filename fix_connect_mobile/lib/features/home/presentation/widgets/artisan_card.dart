@@ -23,9 +23,7 @@ class ArtisanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final trade = artisan.categories.isNotEmpty
-        ? artisan.categories.first.name
-        : artisan.specialty;
+    final trade = artisan.servicesSummary;
     final priceColor = isDark ? AppColors.sand : primary;
 
     return GestureDetector(

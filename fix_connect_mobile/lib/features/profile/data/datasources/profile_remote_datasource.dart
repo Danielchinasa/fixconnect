@@ -16,6 +16,15 @@ abstract interface class ProfileRemoteDataSource {
   });
 
   Future<String> uploadAvatar({required String filePath});
+
+  /// Permanently deletes the authenticated user's account via DELETE /users/me.
+  /// Provide [password] for email/password accounts or [googleIdToken] for
+  /// Google-only accounts (`hasPassword == false`).
+  Future<void> deleteAccount({
+    String? password,
+    String? googleIdToken,
+    String? reason,
+  });
 }
 
 class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
@@ -58,9 +67,26 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       'avatar': await MultipartFile.fromFile(filePath),
     });
     final response = await _api.post<Map<String, dynamic>>(
-      '/users/me/avatar',
+      '${ApiConstants.usersMe}/avatar',
       data: formData,
     );
     return response.data?['avatarUrl'] as String? ?? '';
+  }
+
+  @override
+  Future<void> deleteAccount({
+    String? password,
+    String? googleIdToken,
+    String? reason,
+  }) async {
+    await _api.delete<dynamic>(
+      ApiConstants.usersMe,
+      data: {
+        if (password != null && password.isNotEmpty) 'password': password,
+        if (googleIdToken != null && googleIdToken.isNotEmpty)
+          'googleIdToken': googleIdToken,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
   }
 }

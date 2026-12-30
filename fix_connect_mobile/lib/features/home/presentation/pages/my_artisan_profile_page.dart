@@ -1057,7 +1057,8 @@ class _CategoriesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SectionCard(
-      title: 'Services Offered',
+      title:
+          'Services Offered (${artisan.categories.length}/${ArtisanModel.maxCategories})',
       icon: Icons.build_circle_outlined,
       primary: primary,
       textColor: textColor,
@@ -1067,7 +1068,7 @@ class _CategoriesCard extends StatelessWidget {
       onAction: onManage,
       child: artisan.categories.isEmpty
           ? Text(
-              'No services added. Tap Manage to add your services.',
+              'No services added. Tap Manage to select up to ${ArtisanModel.maxCategories} services.',
               style: AppTextStyles.bodyMediumRegular(
                 color: textColor.withOpacity(0.45),
               ),

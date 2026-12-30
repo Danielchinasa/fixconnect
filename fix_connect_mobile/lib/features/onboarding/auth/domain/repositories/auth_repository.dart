@@ -1,4 +1,5 @@
 import 'package:fix_connect_mobile/core/errors/result.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/google_auth_result.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/user_entity.dart';
 
 /// Contract for all auth operations. Implemented in the data layer.
@@ -6,6 +7,11 @@ abstract interface class AuthRepository {
   Future<Result<UserEntity>> login({
     required String email,
     required String password,
+  });
+
+  Future<Result<GoogleAuthResult>> signInWithGoogle({
+    required String idToken,
+    required String role,
   });
 
   Future<Result<void>> signup({

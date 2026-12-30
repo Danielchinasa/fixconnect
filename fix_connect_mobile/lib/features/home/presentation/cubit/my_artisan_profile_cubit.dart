@@ -78,8 +78,27 @@ class MyArtisanProfileCubit extends Cubit<MyArtisanProfileState> {
   Future<void> updateCategories(List<String> categoryIds) async {
     final current = _currentArtisan;
     if (current == null) return;
+    final uniqueIds = categoryIds.toSet().toList();
+    if (uniqueIds.isEmpty) {
+      emit(
+        MyArtisanProfileUpdateError(
+          current,
+          'Please select at least one service',
+        ),
+      );
+      return;
+    }
+    if (uniqueIds.length > ArtisanModel.maxCategories) {
+      emit(
+        MyArtisanProfileUpdateError(
+          current,
+          'You can select up to ${ArtisanModel.maxCategories} services',
+        ),
+      );
+      return;
+    }
     emit(MyArtisanProfileUpdating(current));
-    final result = await _repository.updateMyCategories(categoryIds);
+    final result = await _repository.updateMyCategories(uniqueIds);
     switch (result) {
       case Ok():
         // Re-fetch to get updated categories from server.

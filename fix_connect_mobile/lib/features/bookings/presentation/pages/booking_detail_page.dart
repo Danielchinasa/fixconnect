@@ -662,8 +662,27 @@ class _ArtisanSection extends StatelessWidget {
     required this.primary,
   });
 
+  void _copyPhone(BuildContext context, String phone) {
+    Clipboard.setData(ClipboardData(text: phone));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Phone copied: $phone',
+            style: const TextStyle(color: Colors.white),
+          ),
+          backgroundColor: primary,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final phone = booking.artisanPhone;
+    final hasPhone =
+        !booking.status.isTerminal && phone != null && phone.isNotEmpty;
+
     return _Section(
       title: 'Artisan',
       surfaceColor: surfaceColor,
@@ -697,9 +716,42 @@ class _ArtisanSection extends StatelessWidget {
                     color: textColor.withValues(alpha: 0.55),
                   ),
                 ),
+                if (hasPhone) ...[
+                  const SizedBox(height: 4),
+                  GestureDetector(
+                    onTap: () => _copyPhone(context, phone),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.phone_outlined,
+                          size: 13,
+                          color: primary,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            phone,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodySmallSemibold(
+                              color: primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
+          if (hasPhone)
+            _CircleBtn(
+              icon: Icons.call_rounded,
+              color: AppColors.cyprus,
+              onTap: () => _copyPhone(context, phone),
+            ),
         ],
       ),
     );
@@ -730,11 +782,28 @@ class _CustomerSection extends StatelessWidget {
         palette.length];
   }
 
+  void _copyPhone(BuildContext context, String phone) {
+    Clipboard.setData(ClipboardData(text: phone));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Phone copied: $phone',
+            style: const TextStyle(color: Colors.white),
+          ),
+          backgroundColor: primary,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final avatarColor = _avatarColor;
     final initials = booking.customerInitials ?? '??';
     final customerName = booking.customerName ?? 'Customer';
+    final phone = booking.customerPhone;
+    final hasPhone = phone != null && phone.isNotEmpty;
 
     return _Section(
       title: 'Customer',
@@ -760,33 +829,46 @@ class _CustomerSection extends StatelessWidget {
                   style: AppTextStyles.bodyMediumBold(color: textColor),
                 ),
                 Text(
-                  booking.customerPhone ?? booking.service,
+                  booking.service,
                   style: AppTextStyles.bodySmallRegular(
                     color: textColor.withValues(alpha: 0.55),
                   ),
                 ),
+                if (hasPhone) ...[
+                  const SizedBox(height: 4),
+                  GestureDetector(
+                    onTap: () => _copyPhone(context, phone),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.phone_outlined,
+                          size: 13,
+                          color: primary,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            phone,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodySmallSemibold(
+                              color: primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          if (booking.customerPhone != null &&
-              booking.customerPhone!.isNotEmpty)
+          if (hasPhone)
             _CircleBtn(
               icon: Icons.call_rounded,
               color: AppColors.cyprus,
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: booking.customerPhone!));
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Phone copied: ${booking.customerPhone}',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                      backgroundColor: primary,
-                    ),
-                  );
-              },
+              onTap: () => _copyPhone(context, phone),
             ),
         ],
       ),

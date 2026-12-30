@@ -2,10 +2,16 @@ import 'package:fix_connect_mobile/core/constants/api_constants.dart';
 import 'package:fix_connect_mobile/core/network/api_client.dart';
 import 'package:fix_connect_mobile/core/network/token_storage.dart';
 import 'package:fix_connect_mobile/features/onboarding/auth/data/dto/user_dto.dart';
+import 'package:fix_connect_mobile/features/onboarding/auth/domain/entities/google_auth_result.dart';
 
 /// Contract for remote auth operations.
 abstract interface class AuthRemoteDataSource {
   Future<UserDto> login({required String email, required String password});
+
+  Future<GoogleAuthResult> signInWithGoogle({
+    required String idToken,
+    required String role,
+  });
 
   Future<void> signup({
     required String firstName,
@@ -56,6 +62,25 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       refreshToken: data['refreshToken'] as String,
     );
     return UserDto.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  @override
+  Future<GoogleAuthResult> signInWithGoogle({
+    required String idToken,
+    required String role,
+  }) async {
+    final response = await _api.post<Map<String, dynamic>>(
+      ApiConstants.googleAuth,
+      data: {'idToken': idToken, 'role': role.toUpperCase()},
+    );
+    final data = response.data!;
+    await _tokenStorage.saveTokens(
+      accessToken: data['accessToken'] as String,
+      refreshToken: data['refreshToken'] as String,
+    );
+    final user = UserDto.fromJson(data['user'] as Map<String, dynamic>);
+    final isNewUser = data['isNewUser'] as bool? ?? false;
+    return GoogleAuthResult(user: user, isNewUser: isNewUser);
   }
 
   @override

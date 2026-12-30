@@ -1,0 +1,3 @@
+// iOS Google Sign-In OAuth configuration for Customer flavor (com.fixconnect.customer).
+GOOGLE_IOS_CLIENT_ID = 789405951611-ksvj4h3prvpnf7090g2q0nfrkf2v4gle.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.789405951611-ksvj4h3prvpnf7090g2q0nfrkf2v4gle

@@ -1,0 +1,3 @@
+// iOS Google Sign-In OAuth configuration for Artisan flavor (com.fixconnect.artisan).
+GOOGLE_IOS_CLIENT_ID = 789405951611-sc5j52m895uhb397lf7ae81nt9aob25p.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.789405951611-sc5j52m895uhb397lf7ae81nt9aob25p

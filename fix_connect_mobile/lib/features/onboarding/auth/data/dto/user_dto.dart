@@ -13,6 +13,7 @@ class UserDto extends UserEntity {
     required super.role,
     super.avatarUrl,
     super.isVerified,
+    super.hasPassword,
     super.createdAt,
     super.bio,
     super.gender,
@@ -35,6 +36,7 @@ class UserDto extends UserEntity {
         json['avatarUrl'] as String? ?? json['avatar_url'] as String?,
       ),
       isVerified: json['isVerified'] as bool? ?? false,
+      hasPassword: json['hasPassword'] as bool? ?? true,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'] as String)
           : null,
@@ -52,6 +54,7 @@ class UserDto extends UserEntity {
     'role': role.name,
     if (avatarUrl != null) 'avatar_url': avatarUrl,
     'isVerified': isVerified,
+    'hasPassword': hasPassword,
     if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
     if (bio != null) 'bio': bio,
     if (gender != null) 'gender': gender,

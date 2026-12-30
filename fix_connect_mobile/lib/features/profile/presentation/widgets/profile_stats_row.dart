@@ -52,7 +52,7 @@ class ProfileStatsRow extends StatelessWidget {
                 if (isArtisan) ...[
                   SizedBox(width: AppSpacing.custom12),
                   _StatChip(
-                    label: 'Completed Jobs',
+                    label: 'Comp. Jobs',
                     value: "${state.completedJobs}",
                     icon: Icons.work_outline,
                     primary: primary,

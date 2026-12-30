@@ -39,6 +39,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late int _currentNavIndex;
+  late final bool _isAuthenticated;
+  late final bool _isArtisan;
 
   void _switchToServicesTab() => setState(() => _currentNavIndex = 1);
 
@@ -46,24 +48,36 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _currentNavIndex = widget.initialIndex;
-    if (context.read<AuthCubit>().state is AuthAuthenticated) {
+    // Snapshot the session mode this HomePage instance was created for.
+    // MyApp's root BlocListener replaces HomePage via pushNamedAndRemoveUntil
+    // on every auth transition (login / logout / guest), so keeping the
+    // provider tree stable here prevents tearing down cubits or remounting
+    // tabs (which caused ProviderNotFoundException red screens and 401s)
+    // during the transition frames before the route is replaced.
+    final authState = context.read<AuthCubit>().state;
+    _isAuthenticated = authState is AuthAuthenticated;
+    _isArtisan =
+        AppConfig.isArtisan ||
+        (authState is AuthAuthenticated &&
+            authState.user?.role == UserRole.artisan);
+    if (_isAuthenticated) {
       NotificationBadgeController.instance.syncFromUnread();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    _currentNavIndex = _currentNavIndex;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primary = theme.colorScheme.primary;
+    final isAuthenticated = _isAuthenticated;
+    final isArtisan = _isArtisan;
 
-    // Determine the user's auth status and flavor/role to show the right shell.
-    final authState = context.watch<AuthCubit>().state;
-    final isAuthenticated = authState is AuthAuthenticated;
-    final isArtisan =
-        AppConfig.isArtisan ||
-        (isAuthenticated && authState.user?.role == UserRole.artisan);
+    // Artisan app requires authentication; if HomePage is ever built while
+    // unauthenticated, render a clean placeholder while MyApp routes to login.
+    if (isArtisan && !isAuthenticated) {
+      return Scaffold(backgroundColor: theme.scaffoldBackgroundColor);
+    }
 
     final tabs = isArtisan
         ? <Widget>[
@@ -79,7 +93,10 @@ class _HomePageState extends State<HomePage> {
             ),
           ]
         : <Widget>[
-            HomeTab(onSeeAllServices: _switchToServicesTab),
+            HomeTab(
+              onSeeAllServices: _switchToServicesTab,
+              hasAuthProviders: isAuthenticated,
+            ),
             const ServicesAllPage(),
             if (!isAuthenticated)
               const GuestPromptView(

@@ -100,6 +100,31 @@ class ArtisanOrderCard extends StatelessWidget {
                             color: textColor.withValues(alpha: 0.55),
                           ),
                         ),
+                        if (booking.customerPhone != null &&
+                            booking.customerPhone!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.phone_outlined,
+                                size: 12,
+                                color: textColor.withValues(alpha: 0.5),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  booking.customerPhone!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.bodySmallMedium(
+                                    color: textColor.withValues(alpha: 0.65),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),

@@ -26,15 +26,42 @@ class ServicesRepositoryImpl implements ServicesRepository {
   }
 
   @override
-  Future<Result<List<ServiceCategoryModel>>> getCategories() async {
-    final result = await _safeCall(() => _remoteDataSource.getCategories());
+  Future<Result<PaginatedServices>> getCategories({
+    int page = 1,
+    int limit = 20,
+    String? search,
+  }) async {
+    final isFirstUnfilteredPage =
+        page == 1 && (search == null || search.trim().isEmpty);
+
+    final result = await _safeCall(
+      () => _remoteDataSource.getCategories(
+        page: page,
+        limit: limit,
+        search: search,
+      ),
+    );
     switch (result) {
       case Ok(:final value):
-        await HomeLocalCache.saveCategories(value);
+        if (isFirstUnfilteredPage) {
+          await HomeLocalCache.saveCategories(value.items);
+        }
         return result;
       case Err():
-        final cached = await HomeLocalCache.getCategories();
-        if (cached.isNotEmpty) return Ok(cached);
+        if (isFirstUnfilteredPage) {
+          final cached = await HomeLocalCache.getCategories();
+          if (cached.isNotEmpty) {
+            return Ok(
+              PaginatedServices.fromList(
+                cached,
+                page: 1,
+                limit: limit,
+                total: cached.length,
+                hasNextPage: false,
+              ),
+            );
+          }
+        }
         return result;
     }
   }

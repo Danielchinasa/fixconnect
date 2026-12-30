@@ -36,6 +36,7 @@ class ApiConstants {
 
   // ── Auth ────────────────────────────────────────────────────────────────────
   static const login = '/auth/login';
+  static const googleAuth = '/auth/google';
   static const signup = '/auth/signup';
   static const verifyOtp = '/auth/otp/verify-email';
   static const sendOtp = '/auth/otp/send';
@@ -48,6 +49,7 @@ class ApiConstants {
 
   // ── Profile ─────────────────────────────────────────────────────────────────
   static const profile = '/profile';
+  static const usersMe = '/users/me';
   static const savedAddresses = '/saved-addresses';
 
   // ── Bookings ────────────────────────────────────────────────────────────────
@@ -92,7 +94,8 @@ class ApiConstants {
     if (path == null || path.isEmpty) return null;
     if (path.startsWith('http://') || path.startsWith('https://')) return path;
     final origin = Uri.parse(baseUrl).origin;
-    return '$origin$path';
+    final normalized = path.startsWith('/') ? path : '/$path';
+    return '$origin$normalized';
   }
 }
 

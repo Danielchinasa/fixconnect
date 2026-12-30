@@ -63,8 +63,8 @@ class ApiClient {
   Future<Response<T>> patch<T>(String path, {Object? data}) =>
       _call(() => _dio.patch<T>(path, data: data));
 
-  Future<Response<T>> delete<T>(String path) =>
-      _call(() => _dio.delete<T>(path));
+  Future<Response<T>> delete<T>(String path, {Object? data}) =>
+      _call(() => _dio.delete<T>(path, data: data));
 
   // ── Internal ────────────────────────────────────────────────────────────────
 

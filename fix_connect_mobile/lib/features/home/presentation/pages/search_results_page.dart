@@ -5,6 +5,7 @@ import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/di/injection_container.dart';
 import 'package:fix_connect_mobile/core/errors/result.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
+import 'package:fix_connect_mobile/core/widgets/city_area_picker_sheet.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
 import 'package:fix_connect_mobile/features/home/domain/repositories/artisans_repository.dart';
 import 'package:fix_connect_mobile/features/home/presentation/widgets/artisan_list_tile.dart';
@@ -28,6 +29,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
   String _query = '';
   bool _verifiedOnly = false;
   double _minRating = 0;
+  String? _selectedArea;
   _Sort _sort = _Sort.relevance;
   bool _showAllLocations = false;
 
@@ -70,6 +72,24 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
     super.dispose();
   }
 
+  Future<void> _pickAreaFilter() async {
+    final currentCity = ArtisanLocationHelper.resolveCustomerCity(context);
+    final picked = await showCityAreaPickerSheet(
+      context,
+      currentLocation: _selectedArea != null && currentCity != null
+          ? '$_selectedArea, $currentCity'
+          : _selectedArea,
+      lockedCity: currentCity,
+      allowOther: true,
+      title: currentCity != null
+          ? 'Filter by Area in $currentCity'
+          : 'Filter by Area',
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedArea = picked.area);
+    }
+  }
+
   List<ArtisanModel> get _results {
     var list = _all.where((a) {
       final q = _query.toLowerCase();
@@ -77,7 +97,14 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
           a.name.toLowerCase().contains(q) ||
           a.specialty.toLowerCase().contains(q) ||
           a.categories.any((c) => c.name.toLowerCase().contains(q));
-      return matchQ && (!_verifiedOnly || a.isVerified) && a.rating >= _minRating;
+      final matchArea = ArtisanLocationHelper.matchesAreaFilter(
+        a,
+        _selectedArea,
+      );
+      return matchQ &&
+          matchArea &&
+          (!_verifiedOnly || a.isVerified) &&
+          a.rating >= _minRating;
     }).toList();
 
     switch (_sort) {
@@ -188,6 +215,25 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                 textColor: textColor,
                 surfaceColor: surfaceColor,
                 onTap: () => setState(() => _sort = _Sort.ratingDesc),
+              ),
+              AppGaps.w8,
+              _Chip(
+                label: _selectedArea ?? 'Area',
+                icon: Icons.location_on_outlined,
+                trailingIcon: _selectedArea != null
+                    ? Icons.close_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                selected: _selectedArea != null,
+                primary: primary,
+                textColor: textColor,
+                surfaceColor: surfaceColor,
+                onTap: () {
+                  if (_selectedArea != null) {
+                    setState(() => _selectedArea = null);
+                  } else {
+                    _pickAreaFilter();
+                  }
+                },
               ),
               AppGaps.w8,
               _Chip(
@@ -313,6 +359,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
 class _Chip extends StatelessWidget {
   final String label;
   final IconData? icon;
+  final IconData? trailingIcon;
   final bool selected;
   final Color primary, textColor, surfaceColor;
   final VoidCallback onTap;
@@ -320,6 +367,7 @@ class _Chip extends StatelessWidget {
   const _Chip({
     required this.label,
     this.icon,
+    this.trailingIcon,
     required this.selected,
     required this.primary,
     required this.textColor,
@@ -357,6 +405,14 @@ class _Chip extends StatelessWidget {
                   color: selected
                       ? (icon != null ? primary : Colors.white)
                       : textColor)),
+          if (trailingIcon != null) ...[
+            const SizedBox(width: 4),
+            Icon(
+              trailingIcon,
+              size: 14,
+              color: selected ? primary : textColor.withValues(alpha: 0.5),
+            ),
+          ],
         ]),
       ),
     );

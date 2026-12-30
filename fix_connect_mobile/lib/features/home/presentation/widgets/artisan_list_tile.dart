@@ -126,7 +126,9 @@ class ArtisanListTile extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          artisan.specialty,
+                          artisan.servicesSummary,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.bodySmallRegular(
                             color: textColor.withOpacity(0.55),
                           ),

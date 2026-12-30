@@ -3,7 +3,8 @@ import 'package:fix_connect_mobile/features/onboarding/auth/cubit/auth_cubit.dar
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-/// Resolves the customer's active location and prioritizes artisans within it.
+/// Resolves the customer's active city/area and prioritizes artisans within
+/// that exact area first, then the rest of the same city.
 class ArtisanLocationHelper {
   ArtisanLocationHelper._();
 
@@ -23,8 +24,52 @@ class ArtisanLocationHelper {
     'Kano',
   ];
 
-  /// Active location chosen in the home picker or synced from the user's address.
+  /// Active location chosen in the home picker or synced from the user's address
+  /// (e.g. `"Lugbe, Abuja"` or `"Abuja"`).
   static String? selectedLocation;
+
+  /// Parses a `"Area, City"` or `"City"` string into normalized lowercase
+  /// `(area, city)` components.
+  ///
+  /// Examples:
+  /// - `"Lugbe, Abuja"` -> `(area: 'lugbe', city: 'abuja')`
+  /// - `"Wuse II, Abuja, Nigeria"` -> `(area: 'wuse ii', city: 'abuja')`
+  /// - `"Abuja"` -> `(area: '', city: 'abuja')`
+  static ({String area, String city}) parseAreaAndCity(String? raw) {
+    final cleaned = (raw ?? '').trim();
+    if (cleaned.isEmpty ||
+        cleaned.toLowerCase() == allLocationsLabel.toLowerCase()) {
+      return (area: '', city: '');
+    }
+
+    final segments = cleaned
+        .split(',')
+        .map((s) => s.trim())
+        .where(
+          (s) =>
+              s.isNotEmpty &&
+              s.toLowerCase() != 'nigeria' &&
+              s.toLowerCase() != 'ng',
+        )
+        .map((s) {
+          final lower = s.toLowerCase();
+          if (lower == 'fct' || lower.contains('federal capital territory')) {
+            return 'abuja';
+          }
+          if (lower.endsWith(' state')) {
+            return lower.substring(0, lower.length - 6).trim();
+          }
+          return lower;
+        })
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    if (segments.isEmpty) return (area: '', city: '');
+    if (segments.length == 1) {
+      return (area: '', city: segments.first);
+    }
+    return (area: segments.first, city: segments[1]);
+  }
 
   /// Resolves the best available location string for the current customer.
   static String? resolveCustomerLocation(BuildContext context) {
@@ -44,14 +89,46 @@ class ArtisanLocationHelper {
     return null;
   }
 
+  /// Resolves the customer's active supported city name (e.g. `"Abuja"`,
+  /// `"Lagos"`) from [overrideLocation] or [resolveCustomerLocation].
+  static String? resolveCustomerCity(
+    BuildContext context, {
+    String? overrideLocation,
+  }) {
+    final raw = overrideLocation ?? resolveCustomerLocation(context);
+    final parsed = parseAreaAndCity(raw);
+    if (parsed.city.isEmpty) return null;
+    for (final supported in supportedCities) {
+      if (supported.toLowerCase() == parsed.city.toLowerCase()) {
+        return supported;
+      }
+    }
+    return parsed.city;
+  }
+
+  /// Returns true when [artisan]'s location matches the chosen [areaName]
+  /// (e.g. `"Lugbe"` matches `"Lugbe, Abuja"` or `"Lugbe Phase 1, Abuja"`).
+  static bool matchesAreaFilter(ArtisanModel artisan, String? areaName) {
+    final target = (areaName ?? '').trim().toLowerCase();
+    if (target.isEmpty) return true;
+    final targetArea = parseAreaAndCity(target);
+    final lookup = targetArea.area.isNotEmpty ? targetArea.area : target;
+    final source = parseAreaAndCity(artisan.location);
+    if (source.area.isNotEmpty && _segmentsMatch(source.area, lookup)) {
+      return true;
+    }
+    return artisan.location.toLowerCase().contains(lookup);
+  }
+
   /// Returns the location picker options: [allLocationsLabel] followed by
   /// the supported cities.
   static List<String> buildLocationOptions() {
     return [allLocationsLabel, ...supportedCities];
   }
 
-  /// Filters [artisans] to those matching [customerLocation] when a specific
-  /// city/location is selected, sorted with strongest matches first.
+  /// Filters [artisans] to those matching [customerLocation] (same area or same
+  /// city) when a specific location is selected, sorted so exact area matches
+  /// always appear first.
   /// When [customerLocation] is empty or [allLocationsLabel], returns all.
   static List<ArtisanModel> filterByLocation(
     List<ArtisanModel> artisans,
@@ -64,8 +141,9 @@ class ArtisanLocationHelper {
     return prioritize(matches, loc);
   }
 
-  /// Returns a new list with artisans matching [customerLocation] placed first,
-  /// preserving relative order within each match tier.
+  /// Returns a new list with artisans matching [customerLocation] placed first
+  /// (exact area matches above city-only matches), preserving relative order
+  /// within each tier.
   static List<ArtisanModel> prioritize(
     List<ArtisanModel> artisans,
     String? customerLocation,
@@ -85,36 +163,64 @@ class ArtisanLocationHelper {
     return [for (final e in indexed) e.value];
   }
 
-  /// Returns `2` for exact/city match, `1` for state/region match, `0` otherwise.
+  /// True when the customer selected a specific area (e.g. `"Lugbe, Abuja"`)
+  /// and [artisan] matches that exact area.
+  static bool isExactAreaMatch(
+    ArtisanModel artisan,
+    String? customerLocation,
+  ) {
+    final target = parseAreaAndCity(customerLocation);
+    return target.area.isNotEmpty && matchScore(artisan, customerLocation) >= 3;
+  }
+
+  /// Scores how closely [artisan]'s location matches [customerLocation]:
+  /// - `3`: Exact/substring area match (e.g. `"Lugbe, Abuja"` ↔ `"Lugbe, Abuja"`)
+  /// - `2`: City-level match when customer picked a city only (`"Abuja"`)
+  /// - `1`: Same city, different area (e.g. `"Kubwa, Abuja"` when customer is in `"Lugbe, Abuja"`)
+  /// - `0`: Different city or no match
   static int matchScore(ArtisanModel artisan, String? customerLocation) {
-    final target = (customerLocation ?? '').trim().toLowerCase();
-    final source = artisan.location.trim().toLowerCase();
-    if (target.isEmpty ||
-        target == allLocationsLabel.toLowerCase() ||
-        source.isEmpty) {
+    final target = parseAreaAndCity(customerLocation);
+    final source = parseAreaAndCity(artisan.location);
+
+    if (target.city.isEmpty || source.city.isEmpty) return 0;
+
+    final sameCity = _segmentsMatch(source.city, target.city);
+
+    // If customer selected a specific area (e.g. "Lugbe, Abuja"):
+    if (target.area.isNotEmpty) {
+      if (source.area.isNotEmpty &&
+          _segmentsMatch(source.area, target.area) &&
+          sameCity) {
+        return 3;
+      }
+      // Also match if artisan stored the area name as their single location token
+      if (source.area.isEmpty && _segmentsMatch(source.city, target.area)) {
+        return 3;
+      }
+      if (sameCity) return 1;
       return 0;
     }
 
-    if (source == target || source.contains(target) || target.contains(source)) {
+    // Customer selected a city only (e.g. "Abuja"):
+    if (sameCity) return 2;
+    if (source.area.isNotEmpty && _segmentsMatch(source.area, target.city)) {
       return 2;
-    }
-
-    final targetTokens = _tokens(target);
-    final sourceTokens = _tokens(source);
-    if (targetTokens.isEmpty || sourceTokens.isEmpty) return 0;
-
-    // Primary city/area token is the first segment before any comma.
-    final targetPrimary = targetTokens.first;
-    if (sourceTokens.contains(targetPrimary)) return 2;
-
-    for (final token in targetTokens) {
-      if (sourceTokens.contains(token)) return 1;
     }
     return 0;
   }
 
+  static bool _segmentsMatch(String a, String b) {
+    if (a == b) return true;
+    if (a.contains(b) || b.contains(a)) return true;
+    final tokensA = _tokens(a);
+    final tokensB = _tokens(b);
+    return tokensA.isNotEmpty &&
+        tokensB.isNotEmpty &&
+        tokensA.any(tokensB.contains);
+  }
+
   static List<String> _tokens(String raw) {
-    const ignored = {'nigeria', 'state', 'fct'};
+    const ignored = {'nigeria', 'state', 'fct', 'phase', 'zone', 'area'};
     return raw
         .split(RegExp(r'[,\s]+'))
         .map((t) => t.trim())

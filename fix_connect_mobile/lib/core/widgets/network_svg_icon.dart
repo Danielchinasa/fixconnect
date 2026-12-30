@@ -64,6 +64,19 @@ class NetworkSvgIcon extends StatefulWidget {
     if (n.contains('solar') || n.contains('panel')) return Icons.solar_power;
     if (n.contains('water') || n.contains('tank') || n.contains('borehole'))
       return Icons.water;
+    if (n.contains('hair') || n.contains('barber') || n.contains('stylist')) {
+      return Icons.content_cut_rounded;
+    }
+    if (n.contains('nail') ||
+        n.contains('beauty') ||
+        n.contains('makeup') ||
+        n.contains('spa') ||
+        n.contains('salon')) {
+      return Icons.spa_rounded;
+    }
+    if (n.contains('tailor') || n.contains('fashion') || n.contains('sew')) {
+      return Icons.checkroom_rounded;
+    }
     return Icons.build_rounded;
   }
 

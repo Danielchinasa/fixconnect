@@ -204,6 +204,81 @@ class _SendQuoteSheetState extends State<SendQuoteSheet> {
                 color: textColor.withValues(alpha: 0.6),
               ),
             ),
+            if ((widget.booking.customerName != null &&
+                    widget.booking.customerName!.isNotEmpty) ||
+                (widget.booking.customerPhone != null &&
+                    widget.booking.customerPhone!.isNotEmpty)) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: textColor.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: textColor.withValues(alpha: 0.08),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.person_outline_rounded, size: 16, color: primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.booking.customerName ?? 'Customer',
+                            style: AppTextStyles.bodySmallSemibold(
+                              color: textColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (widget.booking.customerPhone != null &&
+                              widget.booking.customerPhone!.isNotEmpty)
+                            Text(
+                              widget.booking.customerPhone!,
+                              style: AppTextStyles.bodySmallRegular(
+                                color: textColor.withValues(alpha: 0.65),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (widget.booking.customerPhone != null &&
+                        widget.booking.customerPhone!.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Copy phone',
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(6),
+                        icon: Icon(Icons.call_rounded, size: 16, color: primary),
+                        onPressed: () {
+                          Clipboard.setData(
+                            ClipboardData(text: widget.booking.customerPhone!),
+                          );
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Phone copied: ${widget.booking.customerPhone}',
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                                backgroundColor: primary,
+                              ),
+                            );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 18),
 
             // ── 1. Service Fee (Workmanship) ──────────────────────────────

@@ -20,7 +20,19 @@ class _FakeServicesRepository implements ServicesRepository {
   final List<ServiceCategoryModel> items;
 
   @override
-  Future<Result<List<ServiceCategoryModel>>> getCategories() async => Ok(items);
+  Future<Result<PaginatedServices>> getCategories({
+    int page = 1,
+    int limit = 20,
+    String? search,
+  }) async => Ok(
+    PaginatedServices.fromList(
+      items,
+      page: page,
+      limit: limit,
+      total: items.length,
+      hasNextPage: false,
+    ),
+  );
 }
 
 void main() {

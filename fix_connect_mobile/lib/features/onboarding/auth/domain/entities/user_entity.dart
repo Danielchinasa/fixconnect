@@ -14,6 +14,7 @@ class UserEntity extends Equatable {
     required this.role,
     this.avatarUrl,
     this.isVerified = false,
+    this.hasPassword = true,
     this.createdAt,
     this.bio,
     this.gender,
@@ -27,11 +28,12 @@ class UserEntity extends Equatable {
   final UserRole role;
   final String? avatarUrl;
   final bool isVerified;
+  final bool hasPassword;
   final DateTime? createdAt;
   final String? bio;
   final String? gender;
   final String? city;
 
   @override
-  List<Object?> get props => [id, email, role];
+  List<Object?> get props => [id, email, role, hasPassword];
 }

@@ -85,7 +85,7 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
     _Faq(
       'Account',
       'How do I delete my account?',
-      'To request account deletion, email support@fixconnect.ng from your registered email address. Note that deletion is permanent, subject to legal and transaction record retention.',
+      'Go to Profile -> Settings -> Delete Account, enter your password to confirm, and your account and personal data will be permanently deleted. Active escrow bookings or open disputes must be resolved first. You can also email support@fixconnect.ng for assistance.',
     ),
   ];
 

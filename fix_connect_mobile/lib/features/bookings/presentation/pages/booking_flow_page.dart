@@ -4,8 +4,11 @@ import 'package:fix_connect_mobile/app/theme/app_spacing.dart';
 import 'package:fix_connect_mobile/app/theme/app_text_styles.dart';
 import 'package:fix_connect_mobile/core/utils/build_context_ext.dart';
 import 'package:fix_connect_mobile/core/widgets/button_primary.dart';
+import 'package:fix_connect_mobile/core/widgets/city_area_picker_sheet.dart';
 import 'package:fix_connect_mobile/features/bookings/presentation/cubit/booking_cubit.dart';
 import 'package:fix_connect_mobile/features/home/data/models/artisan_model.dart';
+import 'package:fix_connect_mobile/features/home/data/models/service_category_model.dart';
+import 'package:fix_connect_mobile/features/home/utils/artisan_location_helper.dart';
 import 'package:fix_connect_mobile/features/profile/data/models/saved_address.dart';
 import 'package:fix_connect_mobile/features/profile/presentation/cubit/address_cubit.dart';
 import 'package:flutter/material.dart';
@@ -36,13 +39,25 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
   String? _selectedSlot;
 
   // Step 1
+  String? _selectedCategoryId;
   final _notesCtrl = TextEditingController();
   SavedAddress? _selectedAddress;
 
   @override
   void initState() {
     super.initState();
+    if (widget.artisan.categories.length == 1) {
+      _selectedCategoryId = widget.artisan.categories.first.id;
+    }
     _notesCtrl.addListener(() => setState(() {}));
+  }
+
+  ServiceCategoryModel? get _selectedCategory {
+    if (_selectedCategoryId == null) return null;
+    for (final cat in widget.artisan.categories) {
+      if (cat.id == _selectedCategoryId) return cat;
+    }
+    return null;
   }
 
   final List<XFile?> _images = [null, null, null];
@@ -68,7 +83,11 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
   bool get _canProceed {
     if (_step == 0) return _selectedDate != null && _selectedSlot != null;
     if (_step == 1) {
-      return _notesCtrl.text.trim().isNotEmpty && _selectedAddress != null;
+      final hasService =
+          widget.artisan.categories.length <= 1 || _selectedCategoryId != null;
+      return hasService &&
+          _notesCtrl.text.trim().isNotEmpty &&
+          _selectedAddress != null;
     }
     return true;
   }
@@ -88,10 +107,17 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
 
   void _submitBooking() {
     final artisan = widget.artisan;
-    final categoryId = artisan.categories.isNotEmpty
-        ? artisan.categories.first.id
-        : '';
+    final categoryId =
+        _selectedCategoryId ??
+        (artisan.categories.isNotEmpty ? artisan.categories.first.id : '');
     final addr = _selectedAddress!;
+    final parts = [
+      if (addr.address.trim().isNotEmpty) addr.address.trim(),
+      if (addr.city.trim().isNotEmpty) addr.city.trim(),
+      if (addr.state.trim().isNotEmpty &&
+          addr.state.trim().toLowerCase() != addr.city.trim().toLowerCase())
+        addr.state.trim(),
+    ];
     final imagePaths = _images
         .whereType<XFile>()
         .map((f) => f.path)
@@ -102,7 +128,7 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
       serviceDescription: _notesCtrl.text.trim(),
       scheduledDate: DateFormat('yyyy-MM-dd').format(_selectedDate!),
       timeSlot: _selectedSlot!,
-      address: '${addr.address}, ${addr.city}, ${addr.state}',
+      address: parts.join(', '),
       imagePaths: imagePaths,
     );
   }
@@ -214,6 +240,58 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
                   color: textColor.withValues(alpha: 0.65),
                 ),
               ),
+              if (widget.artisan.phone.trim().isNotEmpty) ...[
+                AppGaps.h16,
+                GestureDetector(
+                  onTap: () {
+                    final phone = widget.artisan.phone.trim();
+                    Clipboard.setData(ClipboardData(text: phone));
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Phone copied: $phone',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                          backgroundColor: primary,
+                        ),
+                      );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: primary.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.phone_rounded, size: 16, color: primary),
+                        const SizedBox(width: 8),
+                        Text(
+                          widget.artisan.phone.trim(),
+                          style: AppTextStyles.bodyMediumSemibold(
+                            color: primary,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.copy_rounded,
+                          size: 14,
+                          color: primary.withValues(alpha: 0.7),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 28),
               ButtonPrimary(
                 text: 'Go to My Bookings',
@@ -366,6 +444,10 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
                     onSlotSelected: (s) => setState(() => _selectedSlot = s),
                   ),
                   _DetailsStep(
+                    categories: widget.artisan.categories,
+                    selectedCategoryId: _selectedCategoryId,
+                    onCategorySelected: (id) =>
+                        setState(() => _selectedCategoryId = id),
                     notesCtrl: _notesCtrl,
                     selectedAddress: _selectedAddress,
                     images: _images,
@@ -380,6 +462,7 @@ class _BookingFlowPageState extends State<BookingFlowPage> {
                   ),
                   _SummaryStep(
                     artisan: widget.artisan,
+                    selectedServiceName: _selectedCategory?.name,
                     selectedDate: _selectedDate,
                     selectedSlot: _selectedSlot ?? '–',
                     selectedAddress: _selectedAddress != null
@@ -566,6 +649,9 @@ class _DateTimeStep extends StatelessWidget {
 
 // ── Step 1: Service Details ───────────────────────────────────────────────────
 class _DetailsStep extends StatelessWidget {
+  final List<ServiceCategoryModel> categories;
+  final String? selectedCategoryId;
+  final ValueChanged<String> onCategorySelected;
   final TextEditingController notesCtrl;
   final SavedAddress? selectedAddress;
   final List<XFile?>? images;
@@ -576,6 +662,9 @@ class _DetailsStep extends StatelessWidget {
   final void Function(int)? onRemoveImage;
 
   const _DetailsStep({
+    required this.categories,
+    required this.selectedCategoryId,
+    required this.onCategorySelected,
     required this.notesCtrl,
     required this.selectedAddress,
     required this.textColor,
@@ -613,7 +702,14 @@ class _DetailsStep extends StatelessWidget {
     final addressCubit = context.read<AddressCubit>();
     final labelCtrl = TextEditingController(text: 'Home');
     final streetCtrl = TextEditingController();
-    final cityCtrl = TextEditingController();
+    final customerLoc = ArtisanLocationHelper.resolveCustomerLocation(context);
+    final lockedCity = ArtisanLocationHelper.resolveCustomerCity(context);
+    final areaCtrl = TextEditingController(text: customerLoc ?? '');
+    final parsedInitial = ArtisanLocationHelper.parseAreaAndCity(customerLoc);
+    String pickedCity = parsedInitial.area.isNotEmpty
+        ? (customerLoc?.split(',').first.trim() ?? '')
+        : (customerLoc ?? '');
+    String pickedState = lockedCity ?? pickedCity;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -622,72 +718,106 @@ class _DetailsStep extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          20,
-          24,
-          MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Add Service Address',
-                style: AppTextStyles.header4Bold(color: textColor),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: labelCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Label (e.g. Home, Office)',
-                  border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            20,
+            24,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Add Service Address',
+                  style: AppTextStyles.header4Bold(color: textColor),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: streetCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Street Address',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: labelCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Label (e.g. Home, Office)',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: cityCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Area / City (e.g. Ikeja, Lekki)',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 12),
+                GestureDetector(
+                  onTap: () async {
+                    final picked = await showCityAreaPickerSheet(
+                      ctx,
+                      currentLocation: areaCtrl.text,
+                      lockedCity: lockedCity,
+                      allowOther: true,
+                      title: 'Select City Area',
+                      subtitle: lockedCity != null
+                          ? 'Pick the neighborhood in $lockedCity'
+                          : 'Pick the neighborhood for this address',
+                    );
+                    if (picked != null) {
+                      setSheetState(() {
+                        areaCtrl.text = picked.displayLabel;
+                        pickedCity = picked.area;
+                        pickedState = picked.city.isNotEmpty
+                            ? picked.city
+                            : picked.area;
+                      });
+                    }
+                  },
+                  child: AbsorbPointer(
+                    child: TextField(
+                      controller: areaCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'City & Area (e.g. Lugbe, Abuja)',
+                        suffixIcon: Icon(Icons.keyboard_arrow_down_rounded),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              ButtonPrimary(
-                text: 'Save Address',
-                bgColor: primary,
-                onTap: () async {
-                  if (streetCtrl.text.trim().isEmpty ||
-                      cityCtrl.text.trim().isEmpty) {
-                    return;
-                  }
-                  Navigator.pop(ctx);
-                  await addressCubit.create(
-                    label: labelCtrl.text.trim().isEmpty
-                        ? 'Home'
-                        : labelCtrl.text.trim(),
-                    address: streetCtrl.text.trim(),
-                    city: cityCtrl.text.trim(),
-                    province: 'Lagos',
-                    isDefault: true,
-                  );
-                  final s = addressCubit.state;
-                  if (s is AddressLoaded && s.addresses.isNotEmpty) {
-                    onAddressSelected(s.addresses.last);
-                  }
-                },
-              ),
-            ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: streetCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Street Address / Landmark',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ButtonPrimary(
+                  text: 'Save Address',
+                  bgColor: primary,
+                  onTap: () async {
+                    if (streetCtrl.text.trim().isEmpty ||
+                        areaCtrl.text.trim().isEmpty) {
+                      return;
+                    }
+                    final cityVal = pickedCity.trim().isNotEmpty
+                        ? pickedCity.trim()
+                        : areaCtrl.text.trim();
+                    final stateVal = pickedState.trim().isNotEmpty
+                        ? pickedState.trim()
+                        : cityVal;
+                    Navigator.pop(ctx);
+                    await addressCubit.create(
+                      label: labelCtrl.text.trim().isEmpty
+                          ? 'Home'
+                          : labelCtrl.text.trim(),
+                      address: streetCtrl.text.trim(),
+                      city: cityVal,
+                      province: stateVal,
+                      isDefault: true,
+                    );
+                    final s = addressCubit.state;
+                    if (s is AddressLoaded && s.addresses.isNotEmpty) {
+                      onAddressSelected(s.addresses.last);
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -702,11 +832,82 @@ class _DetailsStep extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppGaps.h8,
+          if (categories.length > 1) ...[
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    'Which service do you need?',
+                    style: AppTextStyles.bodyLargeBold(color: textColor),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text('*', style: AppTextStyles.bodyLargeBold(color: primary)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Choose the service you would like to book.',
+              style: AppTextStyles.bodySmallRegular(
+                color: textColor.withValues(alpha: 0.55),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: categories.map((cat) {
+                final selected = selectedCategoryId == cat.id;
+                return GestureDetector(
+                  onTap: () => onCategorySelected(cat.id),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? primary : surfaceColor,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: selected
+                            ? primary
+                            : textColor.withValues(alpha: 0.14),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (selected)
+                          const Padding(
+                            padding: EdgeInsets.only(right: 6),
+                            child: Icon(
+                              Icons.check_rounded,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                          ),
+                        Text(
+                          cat.name,
+                          style: AppTextStyles.bodySmallSemibold(
+                            color: selected ? Colors.white : textColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            AppGaps.h24,
+          ],
           Row(
             children: [
-              Text(
-                'What do you need fixed?',
-                style: AppTextStyles.bodyLargeBold(color: textColor),
+              Flexible(
+                child: Text(
+                  'What do you need fixed?',
+                  style: AppTextStyles.bodyLargeBold(color: textColor),
+                ),
               ),
               const SizedBox(width: 4),
               Text('*', style: AppTextStyles.bodyLargeBold(color: primary)),
@@ -850,9 +1051,11 @@ class _DetailsStep extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Service location',
-                style: AppTextStyles.bodyLargeBold(color: textColor),
+              Expanded(
+                child: Text(
+                  'Service location',
+                  style: AppTextStyles.bodyLargeBold(color: textColor),
+                ),
               ),
               TextButton.icon(
                 onPressed: () => _showInlineAddAddress(context),
@@ -982,6 +1185,7 @@ class _DetailsStep extends StatelessWidget {
 // ── Step 2: Review & Send ─────────────────────────────────────────────────────
 class _SummaryStep extends StatelessWidget {
   final ArtisanModel artisan;
+  final String? selectedServiceName;
   final DateTime? selectedDate;
   final String selectedSlot, notes;
   final String? selectedAddress;
@@ -989,6 +1193,7 @@ class _SummaryStep extends StatelessWidget {
 
   const _SummaryStep({
     required this.artisan,
+    this.selectedServiceName,
     required this.selectedDate,
     required this.selectedSlot,
     required this.selectedAddress,
@@ -1058,7 +1263,9 @@ class _SummaryStep extends StatelessWidget {
                         ],
                       ),
                       Text(
-                        artisan.specialty,
+                        artisan.servicesSummary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodySmallRegular(
                           color: textColor.withValues(alpha: 0.55),
                         ),
@@ -1093,6 +1300,17 @@ class _SummaryStep extends StatelessWidget {
             ),
             child: Column(
               children: [
+                if (selectedServiceName != null &&
+                    selectedServiceName!.isNotEmpty) ...[
+                  _SummaryRow(
+                    Icons.handyman_rounded,
+                    'Service',
+                    selectedServiceName!,
+                    textColor,
+                    primary,
+                  ),
+                  _Divider(textColor),
+                ],
                 _SummaryRow(
                   Icons.calendar_today_rounded,
                   'Date',

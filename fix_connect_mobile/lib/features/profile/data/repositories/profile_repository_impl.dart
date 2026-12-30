@@ -53,4 +53,19 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<Result<String>> uploadAvatar({required String filePath}) {
     return _safeCall(() => _remoteDataSource.uploadAvatar(filePath: filePath));
   }
+
+  @override
+  Future<Result<void>> deleteAccount({
+    String? password,
+    String? googleIdToken,
+    String? reason,
+  }) {
+    return _safeCall(
+      () => _remoteDataSource.deleteAccount(
+        password: password,
+        googleIdToken: googleIdToken,
+        reason: reason,
+      ),
+    );
+  }
 }
